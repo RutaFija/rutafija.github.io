@@ -125,8 +125,15 @@ h2{font-size:22px;margin:6px 0 10px}
     <button class="btn pri big" id="bBack2">Volver a mis rutas</button>
   </div>
 </section>
+<section id="boot" class="screen" style="background:var(--verde);display:grid;place-items:center;color:#fff;text-align:center"><div><span class="plate">Ruta Fija</span><p style="font-size:18px;margin-top:18px">Cargando…</p></div></section>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script>
+window.addEventListener('error',e=>{const b=document.getElementById('boot');if(b){b.hidden=false;b.querySelector('p').textContent='Error al iniciar: '+(e.message||e);}});
+window.addEventListener('unhandledrejection',e=>{const b=document.getElementById('boot');if(b&&!b.hidden)b.querySelector('p').textContent='Error al iniciar: '+(e.reason&&e.reason.message||e.reason);});
+</script>
+<script src="vendor/capacitor.js"></script>
+<script>if(!(window.Capacitor&&window.Capacitor.registerPlugin))document.write('<script src="https://cdn.jsdelivr.net/npm/@capacitor/core@7/dist/capacitor.js"><\/script>');</script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
@@ -144,7 +151,7 @@ const ERR={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/w
 const errMsg=e=>ERR[e?.code]||e?.message||'Ocurrió un error.';
 
 /* Funciones nativas (en el teléfono) con respaldo para el navegador */
-const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.registerPlugin&&CAP.isNativePlatform&&CAP.isNativePlatform());
 const BG=NATIVE?CAP.registerPlugin('BackgroundGeolocation'):null;
 const TTS=NATIVE?CAP.registerPlugin('TextToSpeech'):null;
 const HAP=NATIVE?CAP.registerPlugin('Haptics'):null;
@@ -155,10 +162,11 @@ function say(t){if(muted)return;if(TTS){TTS.stop().catch(()=>{}).finally(()=>TTS
 function buzz(){if(HAP)HAP.vibrate({duration:700}).catch(()=>{});else navigator.vibrate?.([300,150,300]);}
 
 firebase.initializeApp(CONFIG.firebase);
+setTimeout(()=>{if(!$('boot').hidden)$('boot').querySelector('p').textContent='Sigue cargando… Revisa que tengas internet.';},12000);
 const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
 db.enablePersistence().catch(()=>{});
 let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false;
-const show=s=>['sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
+const show=s=>['boot','sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
 const col=p=>db.collection(`accounts/${ACC}/${p}`);
 
 /* ---------- Acceso ---------- */
