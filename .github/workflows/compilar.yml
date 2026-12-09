@@ -44,7 +44,7 @@ jobs:
             curl -fsSL "https://www.gstatic.com/firebasejs/10.14.1/firebase-$f-compat.js" -o "www/vendor/firebase-$f-compat.js"
           done
           npm install --no-audit --no-fund
-          cp node_modules/leaflet/dist/leaflet.js node_modules/leaflet/dist/leaflet.css www/vendor/
+          cp node_modules/maplibre-gl/dist/maplibre-gl.js node_modules/maplibre-gl/dist/maplibre-gl.css www/vendor/
           cp node_modules/@capacitor/core/dist/capacitor.js www/vendor/
           npx cap add android
           node scripts/preparar-android.js
