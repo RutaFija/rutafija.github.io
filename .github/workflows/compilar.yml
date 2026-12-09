@@ -23,16 +23,19 @@ jobs:
       name: github-pages
       url: ${{ steps.publicar.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
+          # Guarda las librerías de Android entre compilaciones (más rápido y menos descargas)
+          cache: gradle
+          cache-dependency-path: app/package.json
 
       - name: Preparar archivos de la app
         working-directory: app
@@ -57,7 +60,13 @@ jobs:
           mkdir -p ~/.android
           cp ../firma.keystore ~/.android/debug.keystore
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Si el servidor de librerías está saturado (error 429), espera y reintenta hasta 3 veces.
+          for intento in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Falló el intento $intento; reintentando en 90 segundos..."
+            sleep 90
+          done
+          exit 1
 
       - name: Armar sitio (panel + descarga de la app)
         run: |
