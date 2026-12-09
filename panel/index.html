@@ -119,6 +119,9 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--rojo);color:#fff;font-size:12px;line-height:20px}
 body.isbase .adm{display:none!important}
 .role{padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:14px}
+.srch{display:flex;gap:6px;margin-top:2px}.srch input{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
+#sRes .item{padding:8px 0}#sRes .t{font-size:14px;line-height:1.3}#sRes .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#ePts .mv{width:28px;height:32px;border:0;border-radius:6px;background:var(--field);cursor:pointer;color:var(--mut);padding:0}
 .code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
@@ -160,7 +163,10 @@ body.isbase .adm{display:none!important}
         <ul class="list" id="rList" style="margin-top:8px"></ul>
       </div>
       <div id="editor" hidden>
-        <p class="note" id="eHint" style="margin-top:0">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.</p>
+        <form id="sForm" class="srch"><input id="sQ" placeholder="Buscar dirección, lugar o coordenadas" aria-label="Buscar dirección, lugar o coordenadas" autocomplete="off"><button class="btn sm pri" id="sGo">Buscar</button></form>
+        <ul class="list" id="sRes"></ul>
+        <p class="note" id="eHint" style="margin-top:6px">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.</p>
+        <button class="btn sm" id="eConv" hidden>Convertir en puntos editables</button>
         <label class="f">Nombre de la ruta<input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
         <div class="row2"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="30">30 m</option><option value="50" selected>50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
         <label class="chk"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
@@ -367,31 +373,85 @@ $('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)retur
   else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();const C=dec(r.g);drawRoute(viewL,C);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
 
 /* Editor de ruta */
-const E={id:null,pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0};
-const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85}).addTo(editL),eLine=L.polyline([],{color:'#12a35a',weight:5}).addTo(editL);
+const E={id:null,pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false};
+const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),
+  eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85,interactive:false}).addTo(editL),
+  eLine=L.polyline([],{color:'#12a35a',weight:7,bubblingMouseEvents:false}).addTo(editL),
+  sMark=L.layerGroup().addTo(editL);
+eLine.bindTooltip('Arrastra para agregar un punto de paso',{sticky:true,direction:'top'});
+const HINT='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.';
 $('bNew').onclick=()=>openEditor(null);
-function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0});
+function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
   if(r&&!E.pts.length){E.imported=dec(r.g);}
   $('eName').value=r?.name||'';$('eTol').value=String(r?.tol||50);$('eArr').value=String(r?.arr||5);
-  $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();editL.addTo(map);
-  $('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Pulsa Limpiar para dibujar otra.':'Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.';
-  renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
+  $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';editL.addTo(map);
+  setHint();renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
+function setHint(){$('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Para moverla o agregarle puntos, pulsa «Convertir en puntos editables».':HINT;$('eConv').hidden=!E.imported;}
 function closeEditor(){$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
 $('eCancel').onclick=closeEditor;
-map.on('click',e=>{if($('editor').hidden||cur!=='routes')return;if(E.imported){toast('Hay una ruta importada. Pulsa Limpiar para dibujar otra.');return;}E.pts.push({ll:[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)],stop:false,label:''});renderPts();recompute();});
-const role=(i,n,p)=>i===0?'start':i===n-1&&n>1?'end':p.stop?'stop':'via',tagOf=(i,n)=>i===0?'A':i===n-1&&n>1?'B':String(i);
+const r6=ll=>[+(+ll[0]).toFixed(6),+(+ll[1]).toFixed(6)];
+function snap(){E.hist.push(JSON.stringify({pts:E.pts,destOnly:E.destOnly}));if(E.hist.length>50)E.hist.shift();}
+function changed(){renderPts();recompute();}
+/* Dónde insertar un punto intermedio: por tramo de la ruta trazada, o por menor desvío */
+function insertIndex(ll){const P=E.pts,n=P.length;if(n<2)return n;
+  if(E.wIdx.length===n&&E.coords.length>1){let bi=0,bd=Infinity;for(let i=0;i<E.coords.length-1;i++){const d=RF.segInfo(ll,E.coords[i],E.coords[i+1]).d;if(d<bd){bd=d;bi=i;}}
+    if(bd<200){for(let k=0;k<n-1;k++)if(bi>=E.wIdx[k]&&bi<E.wIdx[k+1])return k+1;return n-1;}}
+  let bk=1,bc=Infinity;for(let k=0;k<n-1;k++){const c=hav(P[k].ll,ll)+hav(ll,P[k+1].ll)-hav(P[k].ll,P[k+1].ll);if(c<bc){bc=c;bk=k+1;}}return bk;}
+function addPoint(kind,ll,label=''){if(kind==='end-push'){snap();E.pts.push({ll:r6(ll),stop:false,label});changed();return;}
+if(E.imported){toast('Primero pulsa «Convertir en puntos editables».',true);return;}
+  snap();const pt={ll:r6(ll),stop:kind==='stop',label};const P=E.pts;
+  if(kind==='start'){if(E.destOnly){P.unshift(pt);E.destOnly=false;}else if(P.length)P[0]=pt;else P.push(pt);}
+  else if(kind==='end'){if(P.length>=2)P[P.length-1]=pt;else if(P.length===1&&!E.destOnly)P.push(pt);else{E.pts=[pt];E.destOnly=true;toast('Destino marcado. Ahora marca el origen.');}}
+  else{if(P.length<2){toast('Primero marca origen y destino.',true);E.hist.pop();return;}P.splice(insertIndex(pt.ll),0,pt);}
+  changed();}
+map.on('click',e=>{if($('editor').hidden||cur!=='routes'||Date.now()-(drag.t||0)<400)return;if(E.imported){toast('Hay una ruta importada. Pulsa «Convertir en puntos editables» o Limpiar.');return;}
+  const ll=[e.latlng.lat,e.latlng.lng];addPoint(E.destOnly?'start':E.pts.length<2?(E.pts.length?'end':'start'):'end-push',ll);});
+/* Arrastrar la línea para crear un punto de paso */
+const drag={};
+eLine.on('mousedown',e=>{if(E.imported||E.pts.length<2)return;L.DomEvent.stop(e);map.dragging.disable();
+  drag.on=true;drag.ghost=L.marker(e.latlng,{icon:L.divIcon({className:'pin via',html:'<span>+</span>',iconSize:[28,28],iconAnchor:[14,14]}),interactive:false}).addTo(editL);drag.at=e.latlng;});
+map.on('mousemove',e=>{if(drag.on)drag.ghost.setLatLng(e.latlng);});
+map.on('mouseup',e=>{if(!drag.on)return;drag.on=false;drag.t=Date.now();map.dragging.enable();const ll=drag.ghost.getLatLng();editL.removeLayer(drag.ghost);
+  snap();const at=[drag.at.lat,drag.at.lng];E.pts.splice(insertIndex(at),0,{ll:r6([ll.lat,ll.lng]),stop:false,label:''});changed();});
+const role=(i,n,p)=>E.destOnly&&n===1?'end':i===0?'start':i===n-1&&n>1?'end':p.stop?'stop':'via',tagOf=(i,n)=>E.destOnly&&n===1?'B':i===0?'A':i===n-1&&n>1?'B':String(i);
 function renderPts(){markers.clearLayers();const n=E.pts.length;
-  E.pts.forEach((p,i)=>{const m=L.marker(p.ll,{draggable:true,icon:L.divIcon({className:'pin '+role(i,n,p),html:`<span>${tagOf(i,n)}</span>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(markers);m.on('dragend',()=>{const ll=m.getLatLng();p.ll=[+ll.lat.toFixed(6),+ll.lng.toFixed(6)];recompute();});});
-  $('ePts').innerHTML=n?E.pts.map((p,i)=>`<li data-i="${i}"><span class="pin ${role(i,n,p)}"><span>${tagOf(i,n)}</span></span><input class="lab" value="${esc(p.label)}" placeholder="${i===0?'Inicio':i===n-1&&n>1?'Destino':'Punto de paso'}" aria-label="Nombre del punto">${i>0&&i<n-1?`<label class="mini"><input type="checkbox" class="stp" ${p.stop?'checked':''}> Parada</label>`:''}<button class="x" aria-label="Quitar punto">×</button></li>`).join(''):'';}
+  E.pts.forEach((p,i)=>{const m=L.marker(p.ll,{draggable:true,icon:L.divIcon({className:'pin '+role(i,n,p),html:`<span>${tagOf(i,n)}</span>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(markers);
+    m.on('dragstart',snap);m.on('dragend',()=>{const ll=m.getLatLng();p.ll=r6([ll.lat,ll.lng]);recompute();});});
+  $('ePts').innerHTML=n?E.pts.map((p,i)=>`<li data-i="${i}"><span class="pin ${role(i,n,p)}"><span>${tagOf(i,n)}</span></span><input class="lab" value="${esc(p.label)}" placeholder="${role(i,n,p)==='start'?'Inicio':role(i,n,p)==='end'?'Destino':'Punto de paso'}" aria-label="Nombre del punto">${i>0&&i<n-1?`<label class="mini"><input type="checkbox" class="stp" ${p.stop?'checked':''}> Parada</label>`:''}<button class="mv" data-m="-1" aria-label="Subir"${i===0?' disabled':''}>↑</button><button class="mv" data-m="1" aria-label="Bajar"${i===n-1?' disabled':''}>↓</button><button class="x" aria-label="Quitar punto">×</button></li>`).join(''):'';}
 $('ePts').oninput=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('lab'))E.pts[+li.dataset.i].label=e.target.value;};
-$('ePts').onchange=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('stp')){E.pts[+li.dataset.i].stop=e.target.checked;renderPts();}};
-$('ePts').onclick=e=>{if(e.target.classList.contains('x')){E.pts.splice(+e.target.closest('li').dataset.i,1);renderPts();recompute();}};
-$('eUndo').onclick=()=>{if(E.pts.length){E.pts.pop();renderPts();recompute();}};
-$('eClear').onclick=()=>{E.pts=[];E.imported=null;$('eHint').textContent='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.';renderPts();recompute();};
+$('ePts').onchange=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('stp')){snap();E.pts[+li.dataset.i].stop=e.target.checked;renderPts();}};
+$('ePts').onclick=e=>{const li=e.target.closest('li');if(!li)return;const i=+li.dataset.i;
+  if(e.target.classList.contains('x')){snap();E.pts.splice(i,1);if(!E.pts.length)E.destOnly=false;changed();}
+  else if(e.target.dataset.m){const j=i+(+e.target.dataset.m);if(j<0||j>=E.pts.length)return;snap();[E.pts[i],E.pts[j]]=[E.pts[j],E.pts[i]];changed();}};
+$('eUndo').onclick=()=>{const h=E.hist.pop();if(!h){toast('No hay cambios que deshacer.');return;}const o=JSON.parse(h);E.pts=o.pts;E.destOnly=o.destOnly;changed();};
+$('eClear').onclick=()=>{snap();E.pts=[];E.imported=null;E.destOnly=false;setHint();changed();};
+$('eConv').onclick=()=>{const imp=E.imported;if(!imp)return;let tol=25,s2=simplify(imp,tol);while(s2.length>25){tol*=1.6;s2=simplify(imp,tol);}
+  snap();E.pts=s2.map((ll,i)=>({ll:r6(ll),stop:false,label:''}));E.imported=null;$('eSnap').checked=true;setHint();changed();
+  toast('Listo: la ruta ahora tiene puntos que puedes mover. Revisa que el trazo siga las calles que quieres.',false,7000);};
+/* Buscador: coordenadas, enlace de Google Maps o dirección */
+function parseCoords(q){let m=q.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||q.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||q.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if(!m)return null;let a=+m[1],b=+m[2];if(Math.abs(a)>90&&Math.abs(b)<=90)[a,b]=[b,a];if(Math.abs(a)>90||Math.abs(b)>180)return null;return [a,b];}
+let sResults=[];
+function showResults(list){sResults=list;sMark.clearLayers();
+  $('sRes').innerHTML=list.length?list.map((r,i)=>`<li class="item" data-i="${i}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="acts"><button class="btn sm pri" data-k="start">Origen</button><button class="btn sm pri" data-k="end">Destino</button><button class="btn sm" data-k="stop">Parada</button><button class="btn sm" data-k="via">Pasar por</button><button class="btn sm" data-k="see">Ver</button></div></div></li>`).join(''):'<li class="empty">Sin resultados. Prueba con calle, número y ciudad, o con coordenadas.</li>';
+  list.forEach((r,i)=>L.circleMarker(r.ll,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip(esc(r.name.split(',')[0])).addTo(sMark).on('click',ev=>{L.DomEvent.stop(ev);document.querySelector(`#sRes [data-i="${i}"]`)?.scrollIntoView({block:'nearest'});}));
+  if(list.length===1)map.setView(list[0].ll,Math.max(map.getZoom(),16));else if(list.length)map.fitBounds(L.latLngBounds(list.map(r=>r.ll)).pad(.3),{maxZoom:16});}
+$('sForm').onsubmit=async e=>{e.preventDefault();const q=$('sQ').value.trim();if(!q)return;
+  const c=parseCoords(q);if(c){showResults([{name:`Coordenadas ${c[0].toFixed(6)}, ${c[1].toFixed(6)}`,ll:c,label:''}]);return;}
+  $('sGo').disabled=true;$('sRes').innerHTML='<li class="empty">Buscando…</li>';
+  try{const b=map.getBounds(),base=CONFIG.geocoder||'https://nominatim.openstreetmap.org/search',cc=CONFIG.geocoderCountry??'mx';
+    const url=`${base}?format=jsonv2&limit=6&accept-language=es${cc?`&countrycodes=${cc}`:''}&viewbox=${b.getWest()},${b.getNorth()},${b.getEast()},${b.getSouth()}&q=${encodeURIComponent(q)}`;
+    const j=await (await fetch(url)).json();
+    showResults(j.map(x=>({name:x.display_name,ll:[+x.lat,+x.lon],label:(x.name||x.display_name.split(',')[0]).slice(0,40)})));}
+  catch(_){$('sRes').innerHTML='<li class="empty">No se pudo buscar ahora. Intenta de nuevo o usa coordenadas.</li>';}
+  $('sGo').disabled=false;};
+$('sRes').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const r=sResults[+b.closest('[data-i]').dataset.i];const k=b.dataset.k;
+  if(k==='see'){map.setView(r.ll,17);return;}
+  addPoint(k,r.ll,r.label);if(!(k!=='start'&&k!=='end'&&E.pts.length<2)){sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';}};
 $('eSnap').onchange=()=>recompute();
 $('eImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const ln=parseTrack(await f.text(),f.name);if(ln.length<2)throw 0;E.imported=ln;E.pts=[];if(!$('eName').value)$('eName').value=f.name.replace(/\.\w+$/,'');
-    $('eHint').textContent='Ruta importada: el trazo se conserva tal cual. Pulsa Limpiar para dibujar otra.';renderPts();await recompute();map.fitBounds(eLine.getBounds(),{padding:[30,30]});}catch(_){toast('No encontré una línea de ruta en ese archivo.',true);}};
+  try{const ln=parseTrack(await f.text(),f.name);if(ln.length<2)throw 0;snap();E.imported=ln;E.pts=[];if(!$('eName').value)$('eName').value=f.name.replace(/\.\w+$/,'');
+    setHint();renderPts();await recompute();map.fitBounds(eLine.getBounds(),{padding:[30,30]});}catch(_){toast('No encontré una línea de ruta en ese archivo.',true);}};
 async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],legs=null;E.dur=0;
   if(E.imported)raw=E.imported;
   else if(E.pts.length>=2){if($('eSnap').checked){$('eStats').textContent='Calculando ruta por calles…';
@@ -402,6 +462,7 @@ async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],
   if(my!==E.req)return;
   E.coords=raw.length>1?simplify(raw,3):[];E.cum=cumul(E.coords);
   E.man=E.coords.length>1?(legs?fromSteps(legs,E.coords,E.cum):geoTurns(E.coords,E.cum)):[];
+  E.wIdx=[];if(!E.imported&&E.coords.length>1){let f=0;E.wIdx=E.pts.map(p=>{const k=nearestIdx(E.coords,p.ll,f);f=k;return k;});}
   eCas.setLatLngs(E.coords);eLine.setLatLngs(E.coords);turnsL.clearLayers();
   E.man.slice(0,-1).forEach(m=>L.circleMarker(E.coords[m[0]],{radius:5,color:'#1c1f22',weight:2,fillColor:'#f6c445',fillOpacity:1}).bindTooltip(esc(mText(m))).addTo(turnsL));
   const tot=E.cum[E.cum.length-1];
