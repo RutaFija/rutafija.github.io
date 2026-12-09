@@ -1,0 +1,8 @@
+{
+  "appId": "mx.rutafija.chofer",
+  "appName": "Ruta Fija",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true
+  }
+}

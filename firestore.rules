@@ -1,0 +1,78 @@
+rules_version = '2';
+// Reglas de seguridad de Ruta Fija.
+// Cópialas completas en Firebase > Firestore Database > Reglas y pulsa "Publicar".
+// Cada empresa (cuenta) solo ve sus propias rutas, choferes y recorridos.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signed() { return request.auth != null; }
+    function myDoc() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function me() { return get(myDoc()).data; }
+    function member(acc) { return signed() && exists(myDoc()) && me().accountId == acc && me().active != false; }
+    function admin(acc) { return member(acc) && me().role == 'admin'; }
+
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || admin(resource.data.accountId));
+      allow create: if signed() && request.auth.uid == uid && (
+        (request.resource.data.role == 'admin'
+          && getAfter(/databases/$(db)/documents/accounts/$(request.resource.data.accountId)).data.ownerUid == uid)
+        ||
+        (request.resource.data.role == 'driver'
+          && get(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.accountId == request.resource.data.accountId)
+      );
+      // El administrador puede activar/desactivar choferes y cambiar su nombre, no su empresa ni su rol.
+      allow update: if admin(resource.data.accountId)
+        && request.resource.data.accountId == resource.data.accountId
+        && request.resource.data.role == resource.data.role;
+    }
+
+    // Códigos para que los choferes se unan a una empresa.
+    match /invites/{code} {
+      allow get: if signed();
+      allow list: if signed() && admin(resource.data.accountId);
+      allow create: if admin(request.resource.data.accountId);
+      allow delete: if admin(resource.data.accountId);
+    }
+
+    match /accounts/{acc} {
+      allow create: if signed() && request.resource.data.ownerUid == request.auth.uid;
+      allow read: if member(acc);
+      allow update: if admin(acc);
+
+      match /routes/{id} {
+        allow read: if member(acc);
+        allow write: if admin(acc);
+      }
+
+      match /assignments/{id} {
+        allow read: if admin(acc) || (member(acc) && resource.data.driverUid == request.auth.uid);
+        allow create, delete: if admin(acc);
+        allow update: if admin(acc) || (
+          member(acc)
+          && resource.data.driverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'startedAt', 'endedAt', 'report', 'progress'])
+        );
+
+        // Recorrido real del chofer, en bloques.
+        match /points/{p} {
+          allow read: if admin(acc);
+          allow create: if member(acc)
+            && get(/databases/$(db)/documents/accounts/$(acc)/assignments/$(id)).data.driverUid == request.auth.uid;
+        }
+      }
+
+      // Última ubicación de cada chofer (una por chofer).
+      match /live/{uid} {
+        allow read: if admin(acc);
+        allow write: if member(acc) && uid == request.auth.uid;
+      }
+
+      // Alertas: salidas de ruta, regresos, paradas, llegadas.
+      match /events/{e} {
+        allow read: if admin(acc);
+        allow create: if member(acc) && request.resource.data.driverUid == request.auth.uid;
+      }
+    }
+  }
+}
