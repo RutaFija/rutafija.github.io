@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a6b3c">
+<title>Ruta Fija</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+/* VOICE: herramienta de trabajo para el chofer: grande, clara, sin distracciones
+   IDEA: señalamiento vial mexicano: placa verde con borde blanco, franja amarilla de carril
+   PICTURE: mapa a pantalla completa con la ruta; placa de indicación arriba
+   COLOUR/TYPE: verde #0a6b3c, asfalto #1c1f22, amarillo #f6c445, rojo #d3302f; tipografía del sistema (funciona sin internet)
+   LAYOUT: pantallas completas: acceso, mis rutas, navegación */
+:root{--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:#fff;--ink:#16191b;--mut:#5b646a;--line:#e2e5e7;--field:#f1f3f4}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:17px/1.45 system-ui,Roboto,sans-serif;color:var(--ink);background:var(--asfalto);overflow:hidden}
+button,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 16px;border:0;border-radius:12px;background:var(--field);font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--verde);color:#fff}.btn.warn{background:var(--rojo);color:#fff}.btn.full{width:100%}.btn.big{min-height:58px;font-size:19px}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
+.note{font-size:15px;color:var(--mut);margin:8px 0 0}
+.screen{position:fixed;inset:0;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+#toast{position:fixed;z-index:3000;left:50%;top:42%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;background:var(--amarillo);color:#1c1f22;font-weight:800;font-size:20px;padding:14px 20px;border-radius:12px;box-shadow:0 8px 30px #0006;transition:.25s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#sLogin{background:var(--verde);display:grid;place-items:center}
+.card{width:min(440px,100%);background:var(--bg);border-radius:16px;padding:22px;border:4px solid #fff;box-shadow:0 20px 60px #0005}
+.card h1{font-size:30px;line-height:1.05;margin:12px 0 4px}
+.seg{display:flex;gap:6px;margin-top:16px;background:var(--field);padding:4px;border-radius:12px}
+.seg button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;font-weight:700}
+.seg button.on{background:#fff;box-shadow:0 1px 4px #0002}
+label.f{display:block;font-size:14px;font-weight:700;color:var(--mut);margin-top:12px}
+label.f input{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:17px}
+#lCode{text-transform:uppercase;letter-spacing:.15em;font-weight:800}
+.err{color:var(--rojo);font-weight:700;min-height:24px;margin:10px 0}
+</style>
+<section id="sLogin" class="screen" hidden>
+  <form class="card" id="fLogin">
+    <span class="plate">Ruta Fija</span>
+    <h1>Hola, chofer</h1>
+    <div class="seg"><button type="button" id="sgIn" class="on">Ya tengo cuenta</button><button type="button" id="sgUp">Soy nuevo</button></div>
+    <div id="upOnly" hidden>
+      <label class="f">Tu nombre<input id="lName" maxlength="40" autocomplete="name"></label>
+      <label class="f">Código de empresa<input id="lCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123"></label>
+    </div>
+    <label class="f">Correo<input id="lMail" type="email" required autocomplete="email"></label>
+    <label class="f">Contraseña<input id="lPass" type="password" required minlength="6" autocomplete="current-password"></label>
+    <div class="err" id="lErr"></div>
+    <button class="btn pri full big" id="lGo">Entrar</button>
+  </form>
+</section>
+
+<style>
+#sList{background:#eef1ef}
+.hdr{display:flex;align-items:center;gap:10px;margin:-16px -16px 14px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)}
+.hdr .who{flex:1;line-height:1.2}.hdr .who b{display:block;font-size:19px}.hdr .who span{font-size:14px;color:#c9d0d4}
+.hdr .btn{background:#30363a;color:#fff;min-height:40px}
+h2{font-size:22px;margin:6px 0 10px}
+.as{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px #0001;border-left:6px solid var(--verde)}
+.as.active{border-left-color:var(--amarillo)}
+.as .t{font-size:21px;font-weight:800;line-height:1.15}
+.as .s{color:var(--mut);font-size:15px;margin:4px 0 12px}
+.as .nt{background:#fff8dc;border-radius:8px;padding:8px 10px;font-size:15px;margin-bottom:12px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+</style>
+<section id="sList" class="screen" hidden>
+  <div class="hdr"><span class="plate">Ruta</span><div class="who"><b id="wName"></b><span id="wAcc"></span></div><button class="btn" id="bOut">Salir</button></div>
+  <h2>Mis rutas</h2>
+  <div id="aList"></div>
+</section>
+
+<style>
+#sNav{padding:0}
+#map{position:absolute;inset:0;background:#dfe3e0}
+#sNav .leaflet-top{top:calc(130px + env(safe-area-inset-top))}
+#sign{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:14px;align-items:center;padding:12px 16px;background:var(--verde);color:#fff;border:3px solid #fff;outline:3px solid var(--verde);border-radius:12px;box-shadow:0 8px 24px #0006}
+#sign.off{background:var(--rojo);outline-color:var(--rojo)}#sign.wait{background:#3b4247;outline-color:#3b4247}
+.arw{flex:none;width:64px;height:64px;transition:transform .3s}.arw svg{width:100%;height:100%;fill:#fff}
+.dist{font-size:40px;font-weight:800;line-height:1;white-space:nowrap}
+.txt{font-size:19px;line-height:1.2;margin-top:4px}
+.pill{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(134px + env(safe-area-inset-bottom));padding:8px 16px;border-radius:99px;background:#3b4247;color:#fff;font-weight:800;font-size:15px;white-space:nowrap;box-shadow:0 4px 14px #0005}
+.pill.ok{background:var(--verde)}.pill.off{background:var(--rojo)}
+#bar{position:absolute;z-index:1000;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--asfalto);color:#fff;border-top:4px solid var(--amarillo)}
+#bar .meta{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}#bar .meta b{font-size:18px}#bar .meta span{color:#c9d0d4;font-size:15px}
+#bar .tools{display:flex;gap:8px;margin-top:10px}#bar .tools .btn{flex:1;background:#30363a;color:#fff}#bar .tools .btn.warn{background:var(--rojo)}#bar .tools .btn.pri{background:var(--verde)}
+.over{position:absolute;z-index:1100;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#fff;border-radius:16px;padding:20px;box-shadow:0 10px 40px #0007;max-height:calc(100% - 40px);overflow:auto}
+.over h2{font-size:26px;margin:0 0 6px}
+.over .btn{width:100%;margin-top:10px}
+.over table{width:100%;border-collapse:collapse;font-size:16px}
+.over th{text-align:left;color:var(--mut);font-weight:600;padding:7px 10px 7px 0;width:45%;vertical-align:top;border-bottom:1px solid var(--line)}
+.over td{padding:7px 0;border-bottom:1px solid var(--line)}
+</style>
+<section id="sNav" class="screen" hidden>
+  <div id="map"></div>
+  <div id="sign" class="wait">
+    <div class="arw" id="arw"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 23H31v22H17V23H6z"/></svg></div>
+    <div><div class="dist" id="sDist">—</div><div class="txt" id="sTxt">Buscando señal GPS…</div></div>
+  </div>
+  <div id="pill" class="pill">Buscando GPS…</div>
+  <div id="bar">
+    <div class="meta"><b id="dName"></b><span id="dRem"></span></div>
+    <div class="tools"><button class="btn" id="bCenter">Centrar</button><button class="btn" id="bMute">Voz: sí</button><button class="btn warn" id="bEnd">Terminar</button></div>
+  </div>
+  <div class="over" id="perm" hidden>
+    <h2>Falta el permiso de ubicación</h2>
+    <p>Para seguir la ruta, la app necesita tu ubicación. En Ajustes, toca <b>Permisos → Ubicación</b> y elige <b>Permitir</b>. Activa también las notificaciones.</p>
+    <button class="btn pri big" id="bSettings">Abrir ajustes</button>
+    <button class="btn" id="bRetry">Ya lo activé, reintentar</button>
+    <button class="btn" id="bBack1">Volver a mis rutas</button>
+  </div>
+  <div class="over" id="sum" hidden>
+    <h2 id="sumH">Ruta terminada</h2>
+    <table><tbody id="sumT"></tbody></table>
+    <p class="note" id="sumN">El reporte ya se envió al panel de tu empresa.</p>
+    <button class="btn pri big" id="bBack2">Volver a mis rutas</button>
+  </div>
+</section>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="geo.js"></script>
+<script>
+{
+const {hav,bearing,cumul,segInfo,dec,mText,lcFirst,fmtDist,sayDist,ANG}=RF;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,ms=3500){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),ms);}
+const today=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const ERR={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Correo o contraseña incorrectos.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Usa «Ya tengo cuenta».','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-email':'El correo no es válido.','auth/network-request-failed':'Sin internet. Revisa tu conexión.','permission-denied':'Sin permiso. Pide ayuda a tu despachador.'};
+const errMsg=e=>ERR[e?.code]||e?.message||'Ocurrió un error.';
+
+/* Funciones nativas (en el teléfono) con respaldo para el navegador */
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const BG=NATIVE?CAP.registerPlugin('BackgroundGeolocation'):null;
+const TTS=NATIVE?CAP.registerPlugin('TextToSpeech'):null;
+const HAP=NATIVE?CAP.registerPlugin('Haptics'):null;
+const APP=NATIVE?CAP.registerPlugin('App'):null;
+let muted=false;
+function say(t){if(muted)return;if(TTS){TTS.stop().catch(()=>{}).finally(()=>TTS.speak({text:t,lang:'es-MX',rate:1.0}).catch(()=>{}));return;}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-MX';speechSynthesis.speak(u);}catch(e){}}
+function buzz(){if(HAP)HAP.vibrate({duration:700}).catch(()=>{});else navigator.vibrate?.([300,150,300]);}
+
+firebase.initializeApp(CONFIG.firebase);
+const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
+db.enablePersistence().catch(()=>{});
+let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false;
+const show=s=>['sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
+const col=p=>db.collection(`accounts/${ACC}/${p}`);
+
+/* ---------- Acceso ---------- */
+let mode='in';
+function setMode(m){mode=m;$('sgIn').classList.toggle('on',m==='in');$('sgUp').classList.toggle('on',m==='up');$('upOnly').hidden=m!=='up';$('lGo').textContent=m==='in'?'Entrar':'Registrarme';$('lErr').textContent='';}
+$('sgIn').onclick=()=>setMode('in');$('sgUp').onclick=()=>setMode('up');
+$('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lGo').disabled=true;
+  const mail=$('lMail').value.trim(),pass=$('lPass').value;
+  try{
+    if(mode==='in')await auth.signInWithEmailAndPassword(mail,pass);
+    else{const name=$('lName').value.trim(),code=$('lCode').value.trim().toUpperCase();
+      if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de tu empresa.'};
+      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);
+      const inv=await db.doc('invites/'+code).get();
+      if(!inv.exists){await c.user.delete().catch(()=>{});throw {message:'Ese código de empresa no existe. Pídelo de nuevo a tu despachador.'};}
+      await db.doc('users/'+c.user.uid).set({accountId:inv.data().accountId,role:'driver',name,email:mail,invite:code,active:true,createdAt:ST()});
+      registering=false;await boot(c.user);}
+  }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
+  $('lGo').disabled=false;};
+$('bOut').onclick=()=>{if(listUnsub)listUnsub();auth.signOut();};
+auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
+
+async function boot(u){
+  if(listUnsub){listUnsub();listUnsub=null;}
+  if(!u){show('sLogin');return;}
+  let d;try{d=await db.doc('users/'+u.uid).get();}catch(er){show('sLogin');$('lErr').textContent=errMsg(er);return;}
+  if(!d.exists||d.data().role!=='driver'){await auth.signOut();show('sLogin');$('lErr').textContent=d.exists?'Esta cuenta es de administrador. Úsala en el panel web.':'Tu registro no se completó. Regístrate de nuevo con el código de tu empresa.';return;}
+  ME=d.data();UID=u.uid;ACC=ME.accountId;
+  if(ME.active===false){await auth.signOut();show('sLogin');$('lErr').textContent='Tu cuenta está desactivada. Habla con tu despachador.';return;}
+  $('wName').textContent=ME.name;
+  db.doc('accounts/'+ACC).get().then(a=>$('wAcc').textContent=a.data()?.name||'').catch(()=>{});
+  show('sList');listen();
+}
+
+/* ---------- Mis rutas ---------- */
+let ASG=[];
+function listen(){
+  listUnsub=col('assignments').where('driverUid','==',UID).onSnapshot(s=>{
+    const prev=new Set(ASG.map(a=>a.id));
+    ASG=s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>a.status!=='done').sort((a,b)=>(b.status==='active')-(a.status==='active')||a.date.localeCompare(b.date));
+    if(prev.size&&ASG.some(a=>!prev.has(a.id))&&!NAV){toast('Tienes una ruta nueva');say('Tienes una ruta nueva asignada.');}
+    renderList();
+  },er=>{$('aList').innerHTML=`<p class="empty">${esc(errMsg(er))}</p>`;});
+}
+function renderList(){
+  $('aList').innerHTML=ASG.length?ASG.map(a=>{const d=a.date===today()?'Hoy':a.date;return `<div class="as ${a.status==='active'?'active':''}" data-id="${esc(a.id)}"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(d)} · ${fmtDist(a.route?.dist||0)}${a.route?.d?` · ~${Math.round(a.route.d/60)} min`:''}${a.status==='active'?' · <b>En curso</b>':''}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}<button class="btn pri full big">${a.status==='active'?'Continuar ruta':'Iniciar ruta'}</button></div>`;}).join('')
+    :'<p class="empty">No tienes rutas asignadas.<br>Cuando tu despachador te asigne una, aparecerá aquí.</p>';
+}
+$('aList').onclick=e=>{if(!e.target.closest('button'))return;const a=ASG.find(x=>x.id===e.target.closest('[data-id]').dataset.id);if(a)startNav(a);};
+
+/* ---------- Navegación ---------- */
+let map=null;
+function ensureMap(){if(map)return;map=L.map('map',{zoomControl:false}).setView([19.43,-99.13],13);
+  L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:CONFIG.tilesAttribution}).addTo(map);L.control.zoom({position:'topright'}).addTo(map);
+  map.on('dragstart',()=>{if(NAV){NAV.follow=false;$('bCenter').classList.add('pri');}});}
+
+async function startNav(a){
+  show('sNav');ensureMap();setTimeout(()=>map.invalidateSize(),50);
+  map.eachLayer(l=>{if(!(l instanceof L.TileLayer))map.removeLayer(l);});
+  $('sum').hidden=true;$('perm').hidden=true;
+  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t||50;
+  const man=JSON.parse(R.m||'[]').filter(m=>m[0]<C.length),stops=JSON.parse(R.s||'[]').filter(s=>s[0]<C.length);
+  const D=NAV={a,R,C,cum,total,tol,man,stops,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
+    track:[],buf:[],seq:0,lastFlush:Date.now(),lastLive:0,lastP:null,lastAcc:0,t0:Date.now(),ann:new Set(),follow:true,lastOffSay:0,watch:null,done:false};
+  L.polyline(C,{color:'#06341d',weight:11,opacity:.9}).addTo(map);L.polyline(C,{color:'#12a35a',weight:6}).addTo(map);
+  D.doneLine=L.polyline([],{color:'#8a949b',weight:6,opacity:.95}).addTo(map);
+  D.guide=L.polyline([],{color:'#d3302f',weight:5,dashArray:'8 10'}).addTo(map);
+  L.circleMarker(C[0],{radius:9,color:'#fff',weight:3,fillColor:'#0a6b3c',fillOpacity:1}).addTo(map);
+  L.circleMarker(C[C.length-1],{radius:9,color:'#fff',weight:3,fillColor:'#d3302f',fillOpacity:1}).addTo(map);
+  stops.forEach(s=>L.circleMarker(C[s[0]],{radius:8,color:'#1c1f22',weight:3,fillColor:'#f6c445',fillOpacity:1}).bindTooltip(esc(s[1])).addTo(map));
+  D.accC=L.circle(C[0],{radius:0,stroke:false,fillColor:'#1a73e8',fillOpacity:.13});
+  D.me=L.circleMarker(C[0],{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1});
+  map.fitBounds(L.polyline(C).getBounds(),{padding:[60,60]});
+  $('dName').textContent=a.routeName;$('dRem').textContent=fmtDist(total);setPill('','Buscando GPS…');setSign('wait',0,'Buscando señal GPS…');$('sDist').textContent='—';
+  if(a.status!=='active'){col('assignments').doc(a.id).update({status:'active',startedAt:ST()}).catch(()=>{});logEvent('start');}
+  say(`${a.status==='active'?'Continuando':'Iniciando'} ruta ${a.routeName}.`);
+  try{navigator.wakeLock?.request('screen').then(l=>D.lock=l).catch(()=>{});}catch(e){}
+  watch();
+}
+async function watch(){const D=NAV;$('perm').hidden=true;
+  if(BG){try{D.watch=await BG.addWatcher({backgroundTitle:'Ruta en curso',backgroundMessage:'Siguiendo tu ruta. Toca para abrir la app.',requestPermissions:true,stale:false,distanceFilter:5},
+      (loc,err)=>{if(err){if(err.code==='NOT_AUTHORIZED')$('perm').hidden=false;return;}if(loc)onPos([loc.latitude,loc.longitude],loc.accuracy);});}catch(e){$('perm').hidden=false;}}
+  else if('geolocation' in navigator){D.watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),er=>{if(er.code===1)$('perm').hidden=false;},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});}
+  else $('perm').hidden=false;}
+function unwatch(){const D=NAV;if(!D||D.watch==null)return;if(BG)BG.removeWatcher({id:D.watch}).catch(()=>{});else navigator.geolocation.clearWatch(D.watch);D.watch=null;}
+$('bSettings').onclick=()=>{if(BG)BG.openSettings().catch(()=>{});};
+$('bRetry').onclick=()=>{unwatch();watch();};
+
+const setPill=(k,t)=>{$('pill').className='pill '+k;$('pill').textContent=t;};
+function setSign(kind,d,txt,ang=0){$('sign').className=kind;$('arw').style.transform=`rotate(${ang}deg)`;$('sDist').textContent=fmtDist(d);$('sTxt').textContent=txt;}
+function best(p,from,to){const C=NAV.C;let b=null;for(let i=Math.max(0,from);i<=Math.min(to,C.length-2);i++){const s=segInfo(p,C[i],C[i+1]);if(!b||s.d<b.d){b=s;b.i=i;}}return b;}
+function logEvent(type,extra={}){const D=NAV,p=D.lastP;col('events').add({type,driverUid:UID,driverName:ME.name,assignmentId:D.a.id,routeName:D.a.routeName,ts:ST(),...(p?{lat:p[0],lng:p[1]}:{}),...extra}).catch(()=>{});}
+function pushLive(force){const D=NAV,now=Date.now();if(!D.lastP||(!force&&now-D.lastLive<(CONFIG.liveEverySeconds||15)*1000))return;D.lastLive=now;
+  db.doc(`accounts/${ACC}/live/${UID}`).set({driverUid:UID,name:ME.name,lat:D.lastP[0],lng:D.lastP[1],acc:Math.round(D.lastAcc||0),ts:ST(),assignmentId:D.a.id,routeName:D.a.routeName,
+    status:D.off?'off':D.joined?'ok':'wait',dev:Math.round(D.curDev||0),pct:Math.min(100,Math.round(D.along/D.total*100)),active:!D.done}).catch(()=>{});}
+function flush(force){const D=NAV;if(!D.buf.length||(!force&&Date.now()-D.lastFlush<30000&&D.buf.length<300))return;
+  col(`assignments/${D.a.id}/points`).add({seq:Date.now(),p:D.buf.splice(0)}).catch(()=>{});D.lastFlush=Date.now();}
+
+function onPos(p,acc=10){
+  const D=NAV;if(!D||D.done)return;const now=Date.now(),{C,cum,tol}=D;
+  const lt=D.track[D.track.length-1];if(!lt||hav(lt,p)>4){D.track.push(p);D.buf.push(+p[0].toFixed(6),+p[1].toFixed(6),Math.round(now/1000));}
+  D.lastP=p;D.lastAcc=acc;
+  D.me.setLatLng(p).addTo(map);D.accC.setLatLng(p).setRadius(Math.min(acc||0,100)).addTo(map);
+  if(D.follow)map.setView(p,Math.max(map.getZoom(),16),{animate:true});
+  const thr=D.off?tol*.8:tol+Math.min(acc||0,30)*.5;
+  let end=D.seg;while(end<C.length-1&&cum[end]-cum[D.seg]<1500)end++;
+  let b=best(p,D.seg-3,end);
+  if(b.d>thr&&(D.off||(D.resume&&!D.joined))){const f=best(p,D.seg,C.length-2);if(f.d<=thr)b=f;}
+  if(b.d<=thr){
+    const nAlong=cum[b.i]+b.t*(cum[b.i+1]-cum[b.i]);
+    if(D.off){D.off=false;D.offMs+=now-D.offT0;if(nAlong-D.offAlong>150)D.skipped+=nAlong-D.offAlong;D.guide.setLatLngs([]);say('De vuelta en la ruta.');logEvent('back');pushLive(true);}
+    if(!D.joined){D.joined=true;D.guide.setLatLngs([]);pushLive(true);}
+    D.seg=b.i;D.along=nAlong;D.offN=0;D.curDev=b.d;
+    D.doneLine.setLatLngs(C.slice(0,b.i+1).concat([b.pt]));
+    setPill('ok','En ruta');update();
+  }else{
+    const tgt=D.joined?best(p,D.seg,C.length-2).pt:C[0];const dev=hav(p,tgt);D.guide.setLatLngs([p,tgt]);D.curDev=b.d;
+    if(!D.joined){setPill('','Ve al inicio de la ruta');setSign('wait',dev,'Dirígete al punto de inicio (línea roja)',bearing(p,tgt));}
+    else{D.offN++;
+      if(D.offN>=2&&!D.off){D.off=true;D.offT0=now;D.offAlong=D.along;D.offCount++;buzz();say('Fuera de ruta. Regresa a la ruta marcada.');D.lastOffSay=now;logEvent('off',{dev:Math.round(b.d)});pushLive(true);}
+      if(D.off){D.maxDev=Math.max(D.maxDev,Math.min(b.d,dev));setPill('off',`Fuera de ruta · ${fmtDist(b.d)}`);setSign('off',dev,'Regresa a la ruta por la línea roja',bearing(p,tgt));
+        if(now-D.lastOffSay>45000){say('Sigues fuera de ruta. Regresa a la ruta marcada.');buzz();D.lastOffSay=now;}updateBar();}}
+  }
+  pushLive(false);flush(false);
+}
+function update(){const D=NAV,{cum,man,stops}=D;
+  const nm=man.find(m=>cum[m[0]]>D.along+3);
+  if(nm){const d=cum[nm[0]]-D.along,k=nm[0];setSign('',d,mText(nm),ANG[nm[1]]||0);
+    if(d<=400&&d>130&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`En ${sayDist(d)}, ${lcFirst(mText(nm))}.`);}
+    if(d<=60&&!D.ann.has(k+'n')){D.ann.add(k+'n');say(mText(nm)+'.');}}
+  for(const s of stops)if(!D.ann.has('s'+s[0])&&D.along>=cum[s[0]]-40){D.ann.add('s'+s[0]);say(`Parada: ${s[1]}.`);toast(`Parada: ${s[1]}`,6000);logEvent('stop',{label:s[1]});}
+  if(D.total-D.along<35){finish(true);return;}
+  updateBar();}
+function updateBar(){const D=NAV,rem=Math.max(0,D.total-D.along),sec=D.R.d?D.R.d*rem/D.total:rem/8.3;
+  $('dRem').textContent=`${fmtDist(rem)} restantes · llegada aprox. ${new Date(Date.now()+sec*1000).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`;}
+
+function finish(arrived){
+  const D=NAV;if(!D||D.done)return;D.done=true;unwatch();
+  if(D.off)D.offMs+=Date.now()-D.offT0;
+  try{D.lock?.release();}catch(e){}
+  say(arrived?'Llegaste a tu destino. Ruta terminada.':'Ruta terminada.');
+  let driven=0;for(let i=1;i<D.track.length;i++)driven+=hav(D.track[i-1],D.track[i]);
+  const cover=Math.max(0,D.along-D.skipped),pct=Math.min(100,Math.round(cover/D.total*100));
+  const report={arrived,pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
+  flush(true);pushLive(true);logEvent(arrived?'arrived':'end');
+  col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
+  const rows=[['Estado',arrived?'Llegaste al destino':'Terminada antes de llegar'],['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
+  $('sumH').textContent=arrived?'¡Llegaste!':'Ruta terminada';
+  $('sumT').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('');
+  $('sumN').textContent=navigator.onLine?'El reporte ya se envió al panel de tu empresa.':'Sin internet: el reporte se enviará solo cuando vuelva la conexión.';
+  $('sum').hidden=false;setPill(arrived?'ok':'',arrived?'Llegaste':'Ruta terminada');setSign(arrived?'':'wait',0,arrived?'Llegaste a tu destino':'Ruta terminada');$('sDist').textContent=arrived?'Destino':'—';
+}
+function leaveNav(){if(NAV&&!NAV.done)return;NAV=null;show('sList');}
+$('bBack2').onclick=leaveNav;
+$('bBack1').onclick=()=>{unwatch();NAV=null;show('sList');};
+$('bCenter').onclick=()=>{if(!NAV)return;NAV.follow=true;$('bCenter').classList.remove('pri');if(NAV.lastP)map.setView(NAV.lastP,Math.max(map.getZoom(),16));};
+$('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'Voz: no':'Voz: sí';if(muted){if(TTS)TTS.stop().catch(()=>{});else try{speechSynthesis.cancel();}catch(e){}}};
+let armed=0;$('bEnd').onclick=()=>{if(!NAV||NAV.done)return;if(Date.now()-armed<4000){finish(false);return;}armed=Date.now();$('bEnd').textContent='¿Seguro? Toca otra vez';setTimeout(()=>{$('bEnd').textContent='Terminar';},4000);};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&NAV&&!NAV.done)try{navigator.wakeLock?.request('screen').then(l=>NAV.lock=l).catch(()=>{});}catch(e){}});
+
+/* Botón «atrás» de Android: durante la ruta, minimiza en lugar de cerrar (el GPS sigue activo) */
+if(APP)APP.addListener('backButton',()=>{if(NAV&&!NAV.done){APP.minimizeApp();toast('La ruta sigue activa');}else if(NAV){leaveNav();}else APP.exitApp();});
+}
+</script>
+</body>
+</html>

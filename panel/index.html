@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a6b3c">
+<title>Ruta Fija · Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: centro de despacho, sobrio y rápido de leer
+   IDEA: señalamiento vial: placa verde con borde blanco, franja amarilla de carril
+   PICTURE: el mapa ocupa todo a la derecha; la barra lateral es el tablero de control
+   COLOUR/TYPE: verde #0a6b3c, asfalto #1c1f22, amarillo #f6c445, rojo #d3302f; Overpass
+   LAYOUT: barra lateral 420px + mapa; en celular, mapa arriba y tablero abajo */
+:root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:light-dark(#fff,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#5b646a,#a6afb5);--line:light-dark(#e2e5e7,#363c41);--field:light-dark(#f1f3f4,#2b3034)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 Overpass,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 14px;border:0;border-radius:10px;background:var(--field);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--verde);color:#fff}.btn.warn{background:var(--rojo);color:#fff}.btn.full{width:100%}.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-top:10px}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800;font-size:15px}
+[hidden]{display:none!important}
+#toast{position:fixed;z-index:3000;left:50%;bottom:24px;transform:translateX(-50%);background:var(--asfalto);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;border-left:6px solid var(--amarillo)}
+#toast.on{opacity:1}#toast.alert{border-left-color:var(--rojo)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.screen{min-height:100%;display:grid;place-items:center;padding:24px;background:var(--verde)}
+.acard{width:min(440px,100%);background:var(--bg);border-radius:16px;padding:26px;box-shadow:0 20px 60px #0006;border:4px solid #fff}
+.acard h1{margin:10px 0 4px;font-size:32px;line-height:1.05;font-weight:800}
+.seg{display:flex;gap:6px;margin-top:16px;background:var(--field);padding:4px;border-radius:10px}
+.seg button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--bg);box-shadow:0 1px 4px #0002}
+.err{color:var(--rojo);font-weight:600;min-height:22px;margin-top:10px}
+</style>
+<section id="vAuth" class="screen" hidden>
+  <div class="acard">
+    <span class="plate">Ruta Fija</span>
+    <h1>Panel de control</h1>
+    <p class="note">Asigna rutas fijas a tus choferes y sigue su avance en vivo.</p>
+    <div class="seg"><button id="sgIn" class="on">Entrar</button><button id="sgUp">Crear cuenta de empresa</button></div>
+    <form id="fAuth">
+      <div id="upOnly" hidden>
+        <label class="f">Nombre de la empresa<input id="aComp" maxlength="60" autocomplete="organization"></label>
+        <label class="f">Tu nombre<input id="aName" maxlength="40" autocomplete="name"></label>
+      </div>
+      <label class="f">Correo<input id="aMail" type="email" required autocomplete="email"></label>
+      <label class="f">Contraseña<input id="aPass" type="password" required minlength="6" autocomplete="current-password"></label>
+      <div class="err" id="aErr"></div>
+      <button class="btn pri full" id="aGo">Entrar</button>
+      <button type="button" class="btn full" id="aReset" style="margin-top:8px;background:transparent">Olvidé mi contraseña</button>
+    </form>
+  </div>
+</section>
+
+<section id="vOnb" class="screen" hidden>
+  <div class="acard">
+    <span class="plate">Ruta Fija</span>
+    <h1>Crea tu empresa</h1>
+    <p class="note">Tu usuario aún no pertenece a ninguna empresa.</p>
+    <label class="f">Nombre de la empresa<input id="oComp" maxlength="60"></label>
+    <label class="f">Tu nombre<input id="oName" maxlength="40"></label>
+    <div class="err" id="oErr"></div>
+    <button class="btn pri full" id="oGo">Crear empresa</button>
+    <button class="btn full" id="oOut" style="margin-top:8px">Salir</button>
+  </div>
+</section>
+
+<style>
+#vApp{position:fixed;inset:0;display:grid;grid-template-columns:420px minmax(0,1fr)}
+#side{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg);overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:4px solid var(--amarillo);background:var(--asfalto);color:#fff}
+.top b{flex:1;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .btn{background:#30363a;color:#fff}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
+.tabs button{flex:1 0 auto;border:0;background:transparent;padding:12px 12px 10px;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--verde);border-bottom-color:var(--verde)}
+.tp{flex:1;overflow:auto;padding:14px 16px 24px}
+.tp h3{font-size:15px;margin:18px 0 6px;color:var(--mut)}
+.mapwrap{position:relative}
+#map{position:absolute;inset:0}
+.list{list-style:none;margin:0;padding:0}
+.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.item .grow{flex:1}
+.item .t{font-weight:700}
+.item .s{font-size:14px;color:var(--mut)}
+.item.click{cursor:pointer}.item.click:hover{background:var(--field)}
+.item.sel{background:var(--field);box-shadow:inset 4px 0 var(--verde)}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;margin-top:5px;background:#8a949b;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+.dot.ok{background:#12a35a}.dot.off{background:var(--rojo)}.dot.wait{background:var(--amarillo)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--field);white-space:nowrap}
+.tag.pending{background:#fff3c4;color:#5c4500}.tag.active{background:#cdeedb;color:#064a28}.tag.done{background:#e2e5e7;color:#2d3337}.tag.off{background:#fbd5d4;color:#7a1110}
+.empty{color:var(--mut);font-size:14px;padding:14px 0}
+.code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
+.kpi.off b{color:var(--rojo)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px}.chk input{width:20px;height:20px;accent-color:var(--verde)}
+#ePts{list-style:none;padding:0;margin:12px 0 0;border-top:1px solid var(--line)}
+#ePts li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+#ePts .lab{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:15px}
+#ePts .mini{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+#ePts .x{width:32px;height:32px;border:0;border-radius:8px;background:transparent;font-size:20px;cursor:pointer;color:var(--mut)}
+.pin span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:3px solid #fff;font:800 13px Overpass,sans-serif;color:#fff;background:#3b4247;box-shadow:0 2px 6px #0006}
+.pin.start span{background:var(--verde)}.pin.end span{background:var(--rojo)}.pin.stop span{background:var(--amarillo);color:#1c1f22}
+.drv span{display:block;width:max-content;transform:translate(-50%,-50%);padding:3px 9px;border-radius:99px;background:#12a35a;color:#fff;font:800 13px Overpass,sans-serif;border:2px solid #fff;box-shadow:0 2px 8px #0006;white-space:nowrap}
+.drv.off span{background:var(--rojo)}.drv.wait span{background:#b38a00}.drv.stale span{background:#6b747a}
+.detail{margin-top:12px;padding:12px;border-radius:12px;background:var(--field)}
+.detail table{width:100%;border-collapse:collapse;font-size:14px}
+.detail th{text-align:left;color:var(--mut);font-weight:600;padding:5px 8px 5px 0;width:45%;vertical-align:top}
+.detail td{padding:5px 0}
+@media(max-width:820px){#vApp{grid-template-columns:1fr;grid-template-rows:42vh minmax(0,1fr)}.mapwrap{grid-row:1}#side{grid-row:2;border-right:0}}
+</style>
+<div id="vApp" hidden>
+  <aside id="side">
+    <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm" id="bOut">Salir</button></div>
+    <nav class="tabs" id="tabs">
+      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Historial</button><button data-t="drv">Choferes</button>
+    </nav>
+
+    <div class="tp" id="t-live">
+      <div class="kpis"><div class="kpi"><b id="kOn">0</b><span>en ruta</span></div><div class="kpi off"><b id="kOff">0</b><span>fuera de ruta</span></div><div class="kpi"><b id="kDone">0</b><span>terminadas hoy</span></div></div>
+      <h3>Choferes</h3><ul class="list" id="liveList"></ul>
+      <h3>Alertas recientes</h3><ul class="list" id="evList"></ul>
+    </div>
+
+    <div class="tp" id="t-routes" hidden>
+      <div id="rBrowse">
+        <button class="btn pri full" id="bNew">Nueva ruta</button>
+        <ul class="list" id="rList" style="margin-top:8px"></ul>
+      </div>
+      <div id="editor" hidden>
+        <p class="note" id="eHint" style="margin-top:0">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.</p>
+        <label class="f">Nombre de la ruta<input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
+        <label class="f">Alerta si el chofer se desvía más de<select id="eTol"><option value="30">30 m</option><option value="50" selected>50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></label>
+        <label class="chk"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
+        <ol id="ePts"></ol>
+        <div class="tools">
+          <button class="btn sm" id="eUndo">Deshacer</button><button class="btn sm" id="eClear">Limpiar</button>
+          <label class="btn sm file">Importar GPX / KML<input type="file" id="eImp" accept=".gpx,.kml,.geojson,.json"></label>
+        </div>
+        <p id="eStats" style="min-height:24px"></p>
+        <div class="tools"><button class="btn pri" id="eSave" disabled>Guardar ruta</button><button class="btn" id="eCancel">Cancelar</button></div>
+      </div>
+    </div>
+
+    <div class="tp" id="t-asg" hidden>
+      <label class="f">Ruta<select id="gRoute"></select></label>
+      <label class="f">Chofer<select id="gDrv"></select></label>
+      <div class="row2"><label class="f">Fecha<input type="date" id="gDate"></label><label class="f">Nota para el chofer<input id="gNote" maxlength="120" placeholder="Opcional"></label></div>
+      <button class="btn pri full" id="gGo" style="margin-top:12px">Asignar ruta</button>
+      <h3>Asignaciones del día <input type="date" id="gDay" style="margin-left:6px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--field)"></h3>
+      <ul class="list" id="gList"></ul>
+    </div>
+
+    <div class="tp" id="t-hist" hidden>
+      <div class="row2"><label class="f">Desde<input type="date" id="hFrom"></label><label class="f">Hasta<input type="date" id="hTo"></label></div>
+      <label class="f">Chofer<select id="hDrv"><option value="">Todos</option></select></label>
+      <div class="tools"><button class="btn pri" id="hGo">Buscar</button><button class="btn" id="hCsv" disabled>Exportar CSV</button></div>
+      <div id="hDetail"></div>
+      <ul class="list" id="hList" style="margin-top:8px"></ul>
+    </div>
+
+    <div class="tp" id="t-drv" hidden>
+      <h3 style="margin-top:0">Código de tu empresa</h3>
+      <div class="code" id="dCode">—</div>
+      <div class="tools"><button class="btn sm" id="dCopy">Copiar</button><button class="btn sm" id="dNew">Generar código nuevo</button></div>
+      <p class="note">Para dar de alta a un chofer: en su celular abre <b id="dInst"></b>, descarga la app, instálala y regístrate con este código.</p>
+      <h3>Choferes registrados</h3>
+      <ul class="list" id="dList"></ul>
+    </div>
+  </aside>
+  <div class="mapwrap"><div id="map"></div></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="geo.js"></script>
+<script>
+{
+const {hav,cumul,simplify,enc,dec,nearestIdx,fromSteps,geoTurns,mText,fmtDist,parseTrack,gpx}=RF;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,alert=false,ms=4000){const el=$('toast');el.textContent=t;el.className=alert?'on alert':'on';clearTimeout(toast.h);toast.h=setTimeout(()=>el.className='',ms);}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
+const today=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const hm=t=>t?t.toDate().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—';
+const ago=t=>{if(!t)return 'sin datos';const s=(Date.now()-t.toDate())/1000;return s<60?'hace segundos':s<3600?`hace ${Math.round(s/60)} min`:`hace ${Math.round(s/3600)} h`;};
+const slug=s=>(s||'ruta').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'ruta';
+const ERR={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Correo o contraseña incorrectos.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Usa «Entrar».','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-email':'El correo no es válido.','permission-denied':'Sin permiso. Revisa que publicaste las reglas de Firestore.'};
+const errMsg=e=>ERR[e?.code]||e?.message||'Ocurrió un error.';
+
+if(!window.CONFIG||String(CONFIG.firebase.apiKey).startsWith('PEGA')){document.body.innerHTML='<div style="padding:40px;font:18px Overpass,sans-serif;max-width:640px">Falta configurar <b>comun/config.js</b> con los datos de tu proyecto de Firebase. Sigue el paso 3 de la guía.</div>';throw new Error('config');}
+firebase.initializeApp(CONFIG.firebase);
+const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
+let U=null,ACC=null,registering=false,unsubs=[];
+const stopAll=()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];};
+const col=p=>db.collection(`accounts/${ACC}/${p}`);
+const show=v=>['vAuth','vOnb','vApp'].forEach(id=>$(id).hidden=id!==v);
+
+/* ---------- Acceso ---------- */
+let mode='in';
+function setMode(m){mode=m;$('sgIn').classList.toggle('on',m==='in');$('sgUp').classList.toggle('on',m==='up');$('upOnly').hidden=m!=='up';$('aGo').textContent=m==='in'?'Entrar':'Crear cuenta';$('aPass').autocomplete=m==='in'?'current-password':'new-password';$('aErr').textContent='';}
+$('sgIn').onclick=()=>setMode('in');$('sgUp').onclick=()=>setMode('up');
+async function createCompany(uid,email,comp,name){
+  const accRef=db.collection('accounts').doc();const b=db.batch();
+  b.set(accRef,{name:comp,ownerUid:uid,createdAt:ST()});
+  b.set(db.doc('users/'+uid),{accountId:accRef.id,role:'admin',name,email,active:true,createdAt:ST()});
+  await b.commit();
+  await newInvite(accRef.id,comp);
+}
+async function newInvite(acc,accName){
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';const r=crypto.getRandomValues(new Uint8Array(6));r.forEach(x=>code+=A[x%A.length]);
+  const old=await db.collection('invites').where('accountId','==',acc).get();
+  const b=db.batch();old.forEach(d=>b.delete(d.ref));b.set(db.doc('invites/'+code),{accountId:acc,accountName:accName,createdAt:ST()});await b.commit();return code;
+}
+$('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo').disabled=true;
+  const mail=$('aMail').value.trim(),pass=$('aPass').value;
+  try{
+    if(mode==='in')await auth.signInWithEmailAndPassword(mail,pass);
+    else{const comp=$('aComp').value.trim(),name=$('aName').value.trim();if(!comp||!name)throw {message:'Escribe el nombre de la empresa y el tuyo.'};
+      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);await createCompany(c.user.uid,mail,comp,name);registering=false;boot(c.user);}
+  }catch(er){registering=false;$('aErr').textContent=errMsg(er);}
+  $('aGo').disabled=false;};
+$('aReset').onclick=async()=>{const m=$('aMail').value.trim();if(!m){$('aErr').textContent='Escribe tu correo primero.';return;}try{await auth.sendPasswordResetEmail(m);toast('Te enviamos un correo para cambiar tu contraseña.');}catch(er){$('aErr').textContent=errMsg(er);}};
+$('oGo').onclick=async()=>{const comp=$('oComp').value.trim(),name=$('oName').value.trim();if(!comp||!name){$('oErr').textContent='Escribe ambos nombres.';return;}
+  try{await createCompany(auth.currentUser.uid,auth.currentUser.email,comp,name);boot(auth.currentUser);}catch(er){$('oErr').textContent=errMsg(er);}};
+$('oOut').onclick=$('bOut').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
+
+async function boot(u){
+  stopAll();
+  if(!u){show('vAuth');return;}
+  let d;try{d=await db.doc('users/'+u.uid).get();}catch(er){show('vAuth');$('aErr').textContent=errMsg(er);return;}
+  if(!d.exists){show('vOnb');return;}
+  U={uid:u.uid,...d.data()};
+  if(U.role!=='admin'){await auth.signOut();show('vAuth');$('aErr').textContent='Esta es una cuenta de chofer. Úsala en la app del celular.';return;}
+  ACC=U.accountId;
+  const a=await db.doc('accounts/'+ACC).get();U.accName=a.data()?.name||'';
+  $('accName').textContent=U.accName;show('vApp');setTimeout(()=>map.invalidateSize(),50);
+  startData();tab('live');
+}
+
+/* ---------- Mapa ---------- */
+const map=L.map('map',{zoomControl:false}).setView([19.4326,-99.1332],12);
+L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:CONFIG.tilesAttribution}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
+const liveL=L.layerGroup(),viewL=L.layerGroup().addTo(map),editL=L.layerGroup();
+function drawRoute(group,C,color='#12a35a'){const c=L.polyline(C,{color:'#06341d',weight:10,opacity:.85}).addTo(group);L.polyline(C,{color,weight:5}).addTo(group);
+  if(C.length){L.circleMarker(C[0],{radius:7,color:'#fff',weight:3,fillColor:'#0a6b3c',fillOpacity:1}).addTo(group);L.circleMarker(C[C.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#d3302f',fillOpacity:1}).addTo(group);}return c;}
+
+/* ---------- Datos en tiempo real ---------- */
+const DATA={drivers:[],routes:[],live:{},events:[],todayAsg:[]};
+const drvName=uid=>DATA.drivers.find(d=>d.id===uid)?.name||'Chofer';
+function startData(){
+  unsubs.push(db.collection('users').where('accountId','==',ACC).onSnapshot(s=>{DATA.drivers=s.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.role==='driver').sort((a,b)=>a.name.localeCompare(b.name));renderDrivers();fillSelects();renderLive();},e=>toast(errMsg(e),true)));
+  unsubs.push(col('routes').onSnapshot(s=>{DATA.routes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));renderRoutes();fillSelects();}));
+  unsubs.push(col('live').onSnapshot(s=>{s.docs.forEach(d=>DATA.live[d.id]=d.data());renderLive();}));
+  let first=true;
+  unsubs.push(col('events').orderBy('ts','desc').limit(40).onSnapshot(s=>{
+    if(!first)s.docChanges().forEach(ch=>{const e=ch.doc.data();if(ch.type==='added'&&e.type==='off')toast(`${e.driverName}: salió de la ruta «${e.routeName}»`,true,8000);if(ch.type==='added'&&e.type==='arrived')toast(`${e.driverName} terminó «${e.routeName}»`);});
+    first=false;DATA.events=s.docs.map(d=>d.data());renderEvents();}));
+  unsubs.push(col('assignments').where('date','==',today()).onSnapshot(s=>{DATA.todayAsg=s.docs.map(d=>({id:d.id,...d.data()}));renderLive();}));
+  loadInvite();
+  setInterval(renderLive,30000);
+}
+
+/* ---------- Pestañas ---------- */
+let cur='live';
+function tab(t){cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
+  viewL.clearLayers();map.removeLayer(editL);
+  if(t==='live'){liveL.addTo(map);renderLive(true);}else map.removeLayer(liveL);
+  if(t!=='routes')closeEditor();
+  if(t==='asg')renderAsg();
+  if(t==='hist'&&!$('hFrom').value){$('hFrom').value=today(new Date(Date.now()-6*864e5));$('hTo').value=today();}
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);};
+
+/* ---------- En vivo ---------- */
+const STATUS={ok:'En ruta',off:'Fuera de ruta',wait:'Yendo al inicio',idle:'Sin ruta activa'};
+const liveMk={};
+function renderLive(fit){
+  if(!ACC)return;
+  const rows=DATA.drivers.map(d=>{const l=DATA.live[d.id];const stale=l?.ts&&(Date.now()-l.ts.toDate())>180000;const st=!l||!l.active?'idle':l.status;return {d,l,st,stale};});
+  $('kOn').textContent=rows.filter(r=>r.st==='ok'&&!r.stale).length;
+  $('kOff').textContent=rows.filter(r=>r.st==='off').length;
+  $('kDone').textContent=DATA.todayAsg.filter(a=>a.status==='done').length;
+  $('liveList').innerHTML=rows.length?rows.sort((a,b)=>(b.st==='off')-(a.st==='off')||(a.st==='idle')-(b.st==='idle')).map(r=>`<li class="item click" data-uid="${esc(r.d.id)}"><span class="dot ${r.st==='idle'||r.stale?'':esc(r.st)}"></span><div class="grow"><div class="t">${esc(r.d.name)}${r.d.active===false?' <span class="tag">desactivado</span>':''}</div><div class="s">${r.st==='idle'?'Sin ruta activa':`${esc(r.l.routeName)} · ${STATUS[r.st]||''}${r.st==='off'?` (${fmtDist(r.l.dev||0)})`:''} · ${r.l.pct||0}%`}${r.l?` · ${r.stale?'<b>sin señal</b> ':''}${ago(r.l.ts)}`:''}</div></div></li>`).join(''):'<li class="empty">Aún no hay choferes. Ve a la pestaña Choferes para darlos de alta.</li>';
+  const seen=new Set();
+  rows.forEach(r=>{if(!r.l||!r.l.active)return;seen.add(r.d.id);const cls='drv '+(r.stale?'stale':r.st);
+    const ic=L.divIcon({className:cls,html:`<span>${esc(r.d.name.split(' ')[0])}</span>`,iconSize:[0,0]});
+    if(liveMk[r.d.id])liveMk[r.d.id].setLatLng([r.l.lat,r.l.lng]).setIcon(ic);else liveMk[r.d.id]=L.marker([r.l.lat,r.l.lng],{icon:ic}).addTo(liveL).on('click',()=>focusDriver(r.d.id));});
+  Object.keys(liveMk).forEach(k=>{if(!seen.has(k)){liveL.removeLayer(liveMk[k]);delete liveMk[k];}});
+  if(fit&&cur==='live'){const pts=Object.values(liveMk).map(m=>m.getLatLng());if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:15});}
+}
+function focusDriver(uid){const l=DATA.live[uid];viewL.clearLayers();
+  const a=DATA.todayAsg.find(x=>x.id===l?.assignmentId);if(a?.route?.g)drawRoute(viewL,dec(a.route.g));
+  if(l?.active)map.setView([l.lat,l.lng],15);else if(a?.route?.g)map.fitBounds(L.polyline(dec(a.route.g)).getBounds(),{padding:[30,30]});else toast('Ese chofer no tiene ruta activa.');}
+$('liveList').onclick=e=>{const li=e.target.closest('[data-uid]');if(li)focusDriver(li.dataset.uid);};
+const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar'};
+function renderEvents(){$('evList').innerHTML=DATA.events.length?DATA.events.map(e=>`<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'?'ok':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}</div><div class="s">${esc(e.routeName)} · ${e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`).join(''):'<li class="empty">Sin alertas todavía.</li>';}
+
+/* ---------- Rutas ---------- */
+function renderRoutes(){$('rList').innerHTML=DATA.routes.length?DATA.routes.map(r=>`<li class="item click" data-id="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${fmtDist(r.dist||0)}${r.dur?` · ~${Math.round(r.dur/60)} min`:''} · alerta a ${r.tol} m</div></div><button class="btn sm" data-a="edit">Editar</button><button class="btn sm" data-a="asg">Asignar</button><button class="btn sm" data-a="del" aria-label="Eliminar ruta">×</button></li>`).join(''):'<li class="empty">No hay rutas guardadas.</li>';}
+$('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const r=DATA.routes.find(x=>x.id===li.dataset.id);const a=e.target.dataset.a;
+  if(a==='edit')openEditor(r);
+  else if(a==='asg'){tab('asg');$('gRoute').value=r.id;}
+  else if(a==='del'){if(e.target.dataset.sure){await col('routes').doc(r.id).delete();toast('Ruta eliminada');}else{e.target.dataset.sure=1;e.target.textContent='¿Seguro?';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='×';},3000);}}
+  else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();const C=dec(r.g);drawRoute(viewL,C);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
+
+/* Editor de ruta */
+const E={id:null,pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0};
+const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85}).addTo(editL),eLine=L.polyline([],{color:'#12a35a',weight:5}).addTo(editL);
+$('bNew').onclick=()=>openEditor(null);
+function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0});
+  if(r&&!E.pts.length){E.imported=dec(r.g);}
+  $('eName').value=r?.name||'';$('eTol').value=String(r?.tol||50);
+  $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();editL.addTo(map);
+  $('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Pulsa Limpiar para dibujar otra.':'Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.';
+  renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
+function closeEditor(){$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
+$('eCancel').onclick=closeEditor;
+map.on('click',e=>{if($('editor').hidden||cur!=='routes')return;if(E.imported){toast('Hay una ruta importada. Pulsa Limpiar para dibujar otra.');return;}E.pts.push({ll:[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)],stop:false,label:''});renderPts();recompute();});
+const role=(i,n,p)=>i===0?'start':i===n-1&&n>1?'end':p.stop?'stop':'via',tagOf=(i,n)=>i===0?'A':i===n-1&&n>1?'B':String(i);
+function renderPts(){markers.clearLayers();const n=E.pts.length;
+  E.pts.forEach((p,i)=>{const m=L.marker(p.ll,{draggable:true,icon:L.divIcon({className:'pin '+role(i,n,p),html:`<span>${tagOf(i,n)}</span>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(markers);m.on('dragend',()=>{const ll=m.getLatLng();p.ll=[+ll.lat.toFixed(6),+ll.lng.toFixed(6)];recompute();});});
+  $('ePts').innerHTML=n?E.pts.map((p,i)=>`<li data-i="${i}"><span class="pin ${role(i,n,p)}"><span>${tagOf(i,n)}</span></span><input class="lab" value="${esc(p.label)}" placeholder="${i===0?'Inicio':i===n-1&&n>1?'Destino':'Punto de paso'}" aria-label="Nombre del punto">${i>0&&i<n-1?`<label class="mini"><input type="checkbox" class="stp" ${p.stop?'checked':''}> Parada</label>`:''}<button class="x" aria-label="Quitar punto">×</button></li>`).join(''):'';}
+$('ePts').oninput=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('lab'))E.pts[+li.dataset.i].label=e.target.value;};
+$('ePts').onchange=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('stp')){E.pts[+li.dataset.i].stop=e.target.checked;renderPts();}};
+$('ePts').onclick=e=>{if(e.target.classList.contains('x')){E.pts.splice(+e.target.closest('li').dataset.i,1);renderPts();recompute();}};
+$('eUndo').onclick=()=>{if(E.pts.length){E.pts.pop();renderPts();recompute();}};
+$('eClear').onclick=()=>{E.pts=[];E.imported=null;$('eHint').textContent='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra para mover.';renderPts();recompute();};
+$('eSnap').onchange=()=>recompute();
+$('eImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const ln=parseTrack(await f.text(),f.name);if(ln.length<2)throw 0;E.imported=ln;E.pts=[];if(!$('eName').value)$('eName').value=f.name.replace(/\.\w+$/,'');
+    $('eHint').textContent='Ruta importada: el trazo se conserva tal cual. Pulsa Limpiar para dibujar otra.';renderPts();await recompute();map.fitBounds(eLine.getBounds(),{padding:[30,30]});}catch(_){toast('No encontré una línea de ruta en ese archivo.',true);}};
+async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],legs=null;E.dur=0;
+  if(E.imported)raw=E.imported;
+  else if(E.pts.length>=2){if($('eSnap').checked){$('eStats').textContent='Calculando ruta por calles…';
+      try{const q=E.pts.map(p=>p.ll[1]+','+p.ll[0]).join(';');const r=await fetch(`${CONFIG.routing}${q}?overview=full&geometries=geojson&steps=true`);const j=await r.json();if(j.code!=='Ok')throw 0;
+        raw=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);legs=j.routes[0].legs;E.dur=Math.round(j.routes[0].duration);}
+      catch(_){if(my!==E.req)return;toast('No se pudo ajustar a calles; se usan líneas rectas entre puntos.',true);raw=E.pts.map(p=>p.ll);}}
+    else raw=E.pts.map(p=>p.ll);}
+  if(my!==E.req)return;
+  E.coords=raw.length>1?simplify(raw,3):[];E.cum=cumul(E.coords);
+  E.man=E.coords.length>1?(legs?fromSteps(legs,E.coords,E.cum):geoTurns(E.coords,E.cum)):[];
+  eCas.setLatLngs(E.coords);eLine.setLatLngs(E.coords);turnsL.clearLayers();
+  E.man.slice(0,-1).forEach(m=>L.circleMarker(E.coords[m[0]],{radius:5,color:'#1c1f22',weight:2,fillColor:'#f6c445',fillOpacity:1}).bindTooltip(esc(mText(m))).addTo(turnsL));
+  const tot=E.cum[E.cum.length-1];
+  $('eStats').innerHTML=E.coords.length>1?`<b>${fmtDist(tot)}</b>${E.dur?` · ~${Math.round(E.dur/60)} min sin tráfico`:''} · ${E.man.length-1} indicaciones`:(E.pts.length===1?'Marca al menos otro punto.':'');
+  $('eSave').disabled=E.coords.length<2;}
+$('eSave').onclick=async()=>{
+  const name=$('eName').value.trim();if(!name){toast('Ponle nombre a la ruta.',true);$('eName').focus();return;}
+  let from=0;const stops=[];
+  E.pts.forEach((p,i)=>{if(i>0&&i<E.pts.length-1&&p.stop){const k=nearestIdx(E.coords,p.ll,from);from=k;stops.push([k,p.label.trim()||`Parada ${stops.length+1}`]);}});
+  const doc={name,tol:+$('eTol').value,g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
+  $('eSave').disabled=true;
+  try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');closeEditor();}
+  catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}};
+
+/* ---------- Asignar ---------- */
+function fillSelects(){
+  const rs=DATA.routes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${fmtDist(r.dist||0)}</option>`).join('');
+  const ds=DATA.drivers.filter(d=>d.active!==false).map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+  const keep=(id,html,ph)=>{const v=$(id).value;$(id).innerHTML=html||`<option value="">${ph}</option>`;if(v)$(id).value=v;};
+  keep('gRoute',rs,'Primero crea una ruta');keep('gDrv',ds,'Primero da de alta choferes');
+  const hv=$('hDrv').value;$('hDrv').innerHTML='<option value="">Todos</option>'+DATA.drivers.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');$('hDrv').value=hv;
+}
+$('gDate').value=$('gDay').value=today();
+$('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value),d=DATA.drivers.find(x=>x.id===$('gDrv').value);
+  if(!r||!d){toast('Elige ruta y chofer.',true);return;}
+  $('gGo').disabled=true;
+  try{await col('assignments').add({routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
+      route:{n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol,d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
+    toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
+  catch(er){toast(errMsg(er),true);}
+  $('gGo').disabled=false;};
+let asgUnsub=null;
+function renderAsg(){if(asgUnsub)asgUnsub();
+  asgUnsub=col('assignments').where('date','==',$('gDay').value||today()).onSnapshot(s=>{const L_=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.driverName.localeCompare(b.driverName));
+    $('gList').innerHTML=L_.length?L_.map(a=>`<li class="item" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.driverName)}${a.note?` · ${esc(a.note)}`:''}${a.startedAt?` · inició ${hm(a.startedAt)}`:''}${a.endedAt?` · terminó ${hm(a.endedAt)}`:''}${a.progress!=null?` · ${a.progress}%`:''}</div></div><span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||esc(a.status)}</span>${a.status==='pending'?'<button class="btn sm" data-a="del">Quitar</button>':''}</li>`).join(''):'<li class="empty">Sin asignaciones ese día.</li>';});
+  unsubs.push(()=>asgUnsub&&asgUnsub());}
+$('gDay').onchange=renderAsg;
+$('gList').onclick=async e=>{if(e.target.dataset.a!=='del')return;try{await col('assignments').doc(e.target.closest('[data-id]').dataset.id).delete();toast('Asignación quitada');}catch(er){toast(errMsg(er),true);}};
+
+/* ---------- Historial ---------- */
+let H=[];
+$('hGo').onclick=async()=>{$('hGo').disabled=true;$('hDetail').innerHTML='';
+  try{const s=await col('assignments').where('date','>=',$('hFrom').value||'2000-01-01').where('date','<=',$('hTo').value||today()).orderBy('date','desc').get();
+    H=s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>!$('hDrv').value||a.driverUid===$('hDrv').value);
+    $('hList').innerHTML=H.length?H.map(a=>{const r=a.report||{};return `<li class="item click" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.date)} · ${esc(a.driverName)}${a.status==='done'?` · ${r.pct??a.progress??0}% cubierto`:''}</div></div>${r.offCount?`<span class="tag off">${r.offCount} desvío${r.offCount>1?'s':''}</span>`:''}<span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||''}</span></li>`;}).join(''):'<li class="empty">No hay recorridos en esas fechas.</li>';
+    $('hCsv').disabled=!H.length;
+  }catch(er){toast(errMsg(er),true);}
+  $('hGo').disabled=false;};
+$('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const a=H.find(x=>x.id===li.dataset.id);
+  document.querySelectorAll('#hList .item').forEach(x=>x.classList.toggle('sel',x===li));
+  viewL.clearLayers();const C=dec(a.route.g);drawRoute(viewL,C,'#7fd3a5');
+  const pts=await col(`assignments/${a.id}/points`).orderBy('seq').get();const T=[];pts.forEach(d=>{const p=d.data().p||[];for(let i=0;i+2<p.length;i+=3)T.push([p[i],p[i+1],p[i+2]*1000]);});
+  if(T.length>1)L.polyline(T.map(p=>[p[0],p[1]]),{color:'#1a73e8',weight:4,opacity:.9}).addTo(viewL);
+  const ev=await col('events').where('assignmentId','==',a.id).get();
+  ev.forEach(d=>{const x=d.data();if(x.type==='off'&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:'#d3302f',fillOpacity:1}).bindTooltip(`Salió de ruta ${hm(x.ts)}`).addTo(viewL);});
+  map.fitBounds(L.polyline(C.concat(T.map(p=>[p[0],p[1]]))).getBounds(),{padding:[30,30]});
+  const r=a.report||{};
+  const rows=[['Estado',a.status==='done'?(r.arrived?'Llegó al destino':'Terminada antes de llegar'):a.status==='active'?'En curso':'Pendiente'],['Inicio',hm(a.startedAt)],['Fin',hm(a.endedAt)],['Ruta cubierta',r.pct!=null?`${r.pct}% de ${fmtDist(a.route.dist||0)}`:'—'],['Distancia recorrida',r.driven!=null?fmtDist(r.driven):'—'],['Salidas de ruta',r.offCount?`${r.offCount} · ${r.offMin} min fuera · máx. ${fmtDist(r.maxDev||0)}`:r.offCount===0?'Ninguna':'—'],['Tramos saltados',r.skipped?fmtDist(r.skipped):r.offCount!=null?'Ninguno':'—']];
+  $('hDetail').innerHTML=`<div class="detail"><b>${esc(a.routeName)} · ${esc(a.driverName)}</b><table>${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join('')}</table><p class="note">Verde claro: ruta planeada. Azul: recorrido real. Rojo: salidas de ruta.</p>${T.length>1?'<button class="btn sm" id="hGpx">Descargar recorrido GPX</button>':''}</div>`;
+  if(T.length>1)$('hGpx').onclick=()=>download(`${slug(a.routeName)}-${a.date}-${slug(a.driverName)}.gpx`,gpx(`${a.routeName} ${a.date}`,T),'application/gpx+xml');};
+$('hCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const head=['Fecha','Ruta','Chofer','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)'];
+  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):''];});
+  download(`recorridos-${$('hFrom').value}-a-${$('hTo').value}.csv`,'﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\n'),'text/csv');};
+
+/* ---------- Choferes ---------- */
+async function loadInvite(){try{const s=await db.collection('invites').where('accountId','==',ACC).limit(1).get();$('dCode').textContent=s.empty?'—':s.docs[0].id;}catch(er){toast(errMsg(er),true);}
+  $('dInst').textContent=new URL('instalar.html',location.href).href;}
+$('dNew').onclick=async()=>{if(!$('dNew').dataset.sure&&$('dCode').textContent!=='—'){$('dNew').dataset.sure=1;$('dNew').textContent='¿Seguro? El código anterior dejará de servir';setTimeout(()=>{delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';},4000);return;}
+  delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';
+  try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');}catch(er){toast(errMsg(er),true);}};
+$('dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(`Descarga la app de rutas: ${$('dInst').textContent}\nCódigo de empresa: ${$('dCode').textContent}`);toast('Copiado con instrucciones para el chofer');}catch(_){toast('Selecciona el código y cópialo a mano');}};
+function renderDrivers(){$('dList').innerHTML=DATA.drivers.length?DATA.drivers.map(d=>`<li class="item" data-id="${esc(d.id)}"><div class="grow"><div class="t">${esc(d.name)}</div><div class="s">${esc(d.email)}</div></div><button class="btn sm${d.active===false?' pri':''}" data-a="tog">${d.active===false?'Activar':'Desactivar'}</button></li>`).join(''):'<li class="empty">Aún no se registra ningún chofer.</li>';}
+$('dList').onclick=async e=>{if(e.target.dataset.a!=='tog')return;const d=DATA.drivers.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
+  try{await db.doc('users/'+d.id).update({active:d.active===false});toast(d.active===false?`${d.name} activado`:`${d.name} desactivado: ya no podrá usar la app`);}catch(er){toast(errMsg(er),true);}};
+}
+</script>
+</body>
+</html>
