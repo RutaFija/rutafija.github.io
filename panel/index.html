@@ -265,11 +265,8 @@ $('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo
       registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);await createCompany(c.user.uid,mail,comp,name);registering=false;boot(c.user);}
     else if(mode==='join'){const code=$('aCode').value.trim().toUpperCase(),name=$('aName').value.trim();
       if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de la empresa.'};
-      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);
-      const inv=await db.doc('invites/'+code).get();
-      if(!inv.exists){await c.user.delete().catch(()=>{});throw {message:'Ese código de empresa no existe. Pídelo de nuevo a un administrador.'};}
-      await db.doc('users/'+c.user.uid).set({accountId:inv.data().accountId,accountName:inv.data().accountName||'',role:'base',status:'pending',name,email:mail,invite:code,createdAt:ST()});
-      registering=false;boot(c.user);}
+      registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'base'});
+      registering=false;boot(user);}
   }catch(er){registering=false;$('aErr').textContent=errMsg(er);}
   $('aGo').disabled=false;};
 $('aReset').onclick=async()=>{const m=$('aMail').value.trim();if(!m){$('aErr').textContent='Escribe tu correo primero.';return;}try{await auth.sendPasswordResetEmail(m);toast('Te enviamos un correo para cambiar tu contraseña.');}catch(er){$('aErr').textContent=errMsg(er);}};
@@ -491,22 +488,21 @@ function renderDrivers(){
   const pend=us.filter(u=>u.st==='pending');
   $('reqN').hidden=!pend.length;$('reqN').textContent=pend.length;
   $('reqBox').hidden=!pend.length;$('baseNote').hidden=isA;
-  $('uPend').innerHTML=pend.map(u=>uRow(u,!isA?'<span class="tag pending">Pendiente</span>':u.role==='driver'
-      ?'<button class="btn sm pri" data-a="ok" data-r="driver">Aceptar</button><button class="btn sm" data-a="no">Negar</button>'
-      :'<button class="btn sm pri" data-a="ok" data-r="admin">Aceptar como Admin.</button><button class="btn sm pri" data-a="ok" data-r="base">Aceptar como Base</button><button class="btn sm" data-a="no">Negar</button>')).join('');
-  const staffU=us.filter(u=>u.st==='active'&&u.role!=='driver');
-  $('uStaff').innerHTML=staffU.map(u=>uRow(u,!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`<select class="role" data-a="role" aria-label="Perfil de ${esc(u.name)}"><option value="admin"${u.role==='admin'?' selected':''}>Administrador</option><option value="base"${u.role==='base'?' selected':''}>Base</option></select><button class="btn sm" data-a="rm">Quitar</button>`)).join('')||'<li class="empty">—</li>';
-  const dr=us.filter(u=>u.st==='active'&&u.role==='driver');
-  $('uDrv').innerHTML=dr.map(u=>uRow(u,isA?'<button class="btn sm" data-a="rm">Quitar</button>':'')).join('')||'<li class="empty">Aún no hay operadores aceptados.</li>';
+  const sel=(u,a)=>`<select class="role" data-a="${a}" aria-label="Perfil de ${esc(u.name)}">${['driver','base','admin'].map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE[r]}</option>`).join('')}</select>`;
+  $('uPend').innerHTML=pend.map(u=>uRow(u,!isA?'<span class="tag pending">Pendiente</span>':`${sel(u,'pick')}<button class="btn sm pri" data-a="ok">Aceptar</button><button class="btn sm" data-a="no">Negar</button>`)).join('');
+  const act=(u)=>!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`${sel(u,'role')}<button class="btn sm" data-a="rm">Quitar</button>`;
+  $('uStaff').innerHTML=us.filter(u=>u.st==='active'&&u.role!=='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">—</li>';
+  $('uDrv').innerHTML=us.filter(u=>u.st==='active'&&u.role==='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">Aún no hay operadores aceptados.</li>';
   const old=us.filter(u=>u.st==='rejected'||u.st==='removed');
   $('uOldBox').hidden=!old.length;
-  $('uOld').innerHTML=old.map(u=>uRow(u,`<span class="tag">${u.st==='rejected'?'Negado':'Quitado'}</span>${isA?'<button class="btn sm" data-a="ok" data-r="'+esc(u.role)+'">Reactivar</button>':''}`)).join('');
+  $('uOld').innerHTML=old.map(u=>uRow(u,`<span class="tag">${u.st==='rejected'?'Negado':'Quitado'}</span>${isA?`${sel(u,'pick')}<button class="btn sm" data-a="ok">Reactivar</button>`:''}`)).join('');
 }
 $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||U.role!=='admin')return;
   const u=DATA.users.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!u||u.id===U.uid)return;const a=b.dataset.a;
   if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
-  const upd=a==='ok'?{status:'active',role:b.dataset.r,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
-  try{await db.doc('users/'+u.id).update(upd);toast(a==='ok'?`${u.name} aceptado como ${ROLE[b.dataset.r]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
+  const role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;
+  const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
+  try{await db.doc('users/'+u.id).update(upd);toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
 $('t-drv').addEventListener('change',async e=>{if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
   try{await db.doc('users/'+u.id).update({role:e.target.value});toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
 }

@@ -23,3 +23,32 @@ window.eliminarCuenta = async function (auth, db, email, pass) {
   }
   await user.delete();
 };
+
+/* Unirse a una empresa con su código (panel: role 'base'; app: role 'driver').
+   Si el correo ya tiene cuenta (por ejemplo, alguien que fue quitado), entra con su contraseña
+   y envía una solicitud nueva en lugar de marcar error. */
+window.solicitarIngreso = async function (auth, db, o) {
+  let user, nuevo = false;
+  try { user = (await auth.createUserWithEmailAndPassword(o.email, o.pass)).user; nuevo = true; }
+  catch (e) {
+    if (e.code !== 'auth/email-already-in-use') throw e;
+    try { user = (await auth.signInWithEmailAndPassword(o.email, o.pass)).user; }
+    catch (e2) { throw { message: 'Ese correo ya tiene cuenta y la contraseña no coincide. Si la olvidaste, usa «Olvidé mi contraseña» en el panel.' }; }
+  }
+  const fail = async msg => { if (nuevo) await user.delete().catch(() => {}); else await auth.signOut().catch(() => {}); throw { message: msg }; };
+  const inv = await db.doc('invites/' + o.code).get();
+  if (!inv.exists) await fail('Ese código de empresa no existe. Pídelo de nuevo a un administrador.');
+  const acc = inv.data().accountId, ref = db.doc('users/' + user.uid), cur = await ref.get();
+  if (cur.exists) {
+    const x = cur.data(), st = x.status || (x.active === false ? 'removed' : 'active');
+    const esPanel = x.role === 'admin' || x.role === 'base', quierePanel = o.role !== 'driver';
+    if (x.accountId === acc && (st === 'pending' || (st === 'active' && esPanel === quierePanel))) return user; // ya es miembro o ya lo pidió
+    if (st === 'active' && x.role === 'admin') await fail('Esta cuenta es administrador activo de una empresa. Para cambiarla, otro administrador debe quitarla primero.');
+    if (st === 'active' && x.accountId === acc) await fail(quierePanel
+      ? 'Esta cuenta ya es operador activo de la empresa. Pide a un administrador que le cambie el perfil en Usuarios.'
+      : 'Esta cuenta ya es usuario activo del panel. Pide a un administrador que le cambie el perfil en Usuarios.');
+    await ref.delete();
+  }
+  await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  return user;
+};

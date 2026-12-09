@@ -195,11 +195,8 @@ $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lG
     if(mode==='in')await auth.signInWithEmailAndPassword(mail,pass);
     else{const name=$('lName').value.trim(),code=$('lCode').value.trim().toUpperCase();
       if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de tu empresa.'};
-      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);
-      const inv=await db.doc('invites/'+code).get();
-      if(!inv.exists){await c.user.delete().catch(()=>{});throw {message:'Ese código de empresa no existe. Pídelo de nuevo a tu despachador.'};}
-      await db.doc('users/'+c.user.uid).set({accountId:inv.data().accountId,accountName:inv.data().accountName||'',role:'driver',status:'pending',name,email:mail,invite:code,createdAt:ST()});
-      registering=false;await boot(c.user);}
+      registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'driver'});
+      registering=false;await boot(user);}
   }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
   $('lGo').disabled=false;};
 $('bOut').onclick=$('wOut').onclick=()=>{if(listUnsub)listUnsub();auth.signOut();};
