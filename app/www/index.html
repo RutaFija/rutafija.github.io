@@ -125,6 +125,10 @@ h2{font-size:22px;margin:6px 0 10px}
     <button class="btn pri big" id="bBack2">Volver a mis rutas</button>
   </div>
 </section>
+<section id="sWait" class="screen" hidden style="background:var(--verde);display:grid;place-items:center">
+  <div class="card"><span class="plate">Ruta Fija</span><h1 id="wTitle">Solicitud enviada</h1><p id="wMsg"></p>
+  <p class="note">Esta pantalla se actualiza sola cuando te respondan.</p><button class="btn full" id="wOut" style="margin-top:14px">Salir</button></div>
+</section>
 <section id="boot" class="screen" style="background:var(--verde);display:grid;place-items:center;color:#fff;text-align:center"><div><span class="plate">Ruta Fija</span><p style="font-size:18px;margin-top:18px">Cargando…</p></div></section>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -166,7 +170,7 @@ setTimeout(()=>{if(!$('boot').hidden)$('boot').querySelector('p').textContent='S
 const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
 db.enablePersistence().catch(()=>{});
 let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false;
-const show=s=>['boot','sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
+const show=s=>['boot','sWait','sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
 const col=p=>db.collection(`accounts/${ACC}/${p}`);
 
 /* ---------- Acceso ---------- */
@@ -182,11 +186,11 @@ $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lG
       registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);
       const inv=await db.doc('invites/'+code).get();
       if(!inv.exists){await c.user.delete().catch(()=>{});throw {message:'Ese código de empresa no existe. Pídelo de nuevo a tu despachador.'};}
-      await db.doc('users/'+c.user.uid).set({accountId:inv.data().accountId,role:'driver',name,email:mail,invite:code,active:true,createdAt:ST()});
+      await db.doc('users/'+c.user.uid).set({accountId:inv.data().accountId,accountName:inv.data().accountName||'',role:'driver',status:'pending',name,email:mail,invite:code,createdAt:ST()});
       registering=false;await boot(c.user);}
   }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
   $('lGo').disabled=false;};
-$('bOut').onclick=()=>{if(listUnsub)listUnsub();auth.signOut();};
+$('bOut').onclick=$('wOut').onclick=()=>{if(listUnsub)listUnsub();auth.signOut();};
 auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
 
 async function boot(u){
@@ -195,7 +199,10 @@ async function boot(u){
   let d;try{d=await db.doc('users/'+u.uid).get();}catch(er){show('sLogin');$('lErr').textContent=errMsg(er);return;}
   if(!d.exists||d.data().role!=='driver'){await auth.signOut();show('sLogin');$('lErr').textContent=d.exists?'Esta cuenta es de administrador. Úsala en el panel web.':'Tu registro no se completó. Regístrate de nuevo con el código de tu empresa.';return;}
   ME=d.data();UID=u.uid;ACC=ME.accountId;
-  if(ME.active===false){await auth.signOut();show('sLogin');$('lErr').textContent='Tu cuenta está desactivada. Habla con tu despachador.';return;}
+  const status=ME.status||(ME.active===false?'removed':'active');
+  if(status==='pending'){show('sWait');$('wTitle').textContent='Solicitud enviada';$('wMsg').textContent=`Pediste entrar a ${ME.accountName||'la empresa'}. Un administrador debe aceptarte para que veas tus rutas.`;
+    listUnsub=db.doc('users/'+UID).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending'){listUnsub();listUnsub=null;boot(u);}});return;}
+  if(status!=='active'){show('sWait');$('wTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('wMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Habla con tu despachador.':'Un administrador quitó tu acceso. Habla con tu despachador.';return;}
   $('wName').textContent=ME.name;
   db.doc('accounts/'+ACC).get().then(a=>$('wAcc').textContent=a.data()?.name||'').catch(()=>{});
   show('sList');listen();
@@ -227,9 +234,9 @@ async function startNav(a){
   show('sNav');ensureMap();setTimeout(()=>map.invalidateSize(),50);
   map.eachLayer(l=>{if(!(l instanceof L.TileLayer))map.removeLayer(l);});
   $('sum').hidden=true;$('perm').hidden=true;
-  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t||50;
+  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t||50,arr=R.a||5;
   const man=JSON.parse(R.m||'[]').filter(m=>m[0]<C.length),stops=JSON.parse(R.s||'[]').filter(s=>s[0]<C.length);
-  const D=NAV={a,R,C,cum,total,tol,man,stops,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
+  const D=NAV={a,R,C,cum,total,tol,arr,man,stops,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
     track:[],buf:[],seq:0,lastFlush:Date.now(),lastLive:0,lastP:null,lastAcc:0,t0:Date.now(),ann:new Set(),follow:true,lastOffSay:0,watch:null,done:false};
   L.polyline(C,{color:'#06341d',weight:11,opacity:.9}).addTo(map);L.polyline(C,{color:'#12a35a',weight:6}).addTo(map);
   D.doneLine=L.polyline([],{color:'#8a949b',weight:6,opacity:.95}).addTo(map);
@@ -298,7 +305,7 @@ function update(){const D=NAV,{cum,man,stops}=D;
     if(d<=400&&d>130&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`En ${sayDist(d)}, ${lcFirst(mText(nm))}.`);}
     if(d<=60&&!D.ann.has(k+'n')){D.ann.add(k+'n');say(mText(nm)+'.');}}
   for(const s of stops)if(!D.ann.has('s'+s[0])&&D.along>=cum[s[0]]-40){D.ann.add('s'+s[0]);say(`Parada: ${s[1]}.`);toast(`Parada: ${s[1]}`,6000);logEvent('stop',{label:s[1]});}
-  if(D.total-D.along<35){finish(true);return;}
+  if(D.total-D.along<=D.arr){finish(true);return;}
   updateBar();}
 function updateBar(){const D=NAV,rem=Math.max(0,D.total-D.along),sec=D.R.d?D.R.d*rem/D.total:rem/8.3;
   $('dRem').textContent=`${fmtDist(rem)} restantes · llegada aprox. ${new Date(Date.now()+sec*1000).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`;}
@@ -310,10 +317,10 @@ function finish(arrived){
   say(arrived?'Llegaste a tu destino. Ruta terminada.':'Ruta terminada.');
   let driven=0;for(let i=1;i<D.track.length;i++)driven+=hav(D.track[i-1],D.track[i]);
   const cover=Math.max(0,D.along-D.skipped),pct=Math.min(100,Math.round(cover/D.total*100));
-  const report={arrived,pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
+  const report={arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
   flush(true);pushLive(true);logEvent(arrived?'arrived':'end');
   col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
-  const rows=[['Estado',arrived?'Llegaste al destino':'Terminada antes de llegar'],['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
+  const rows=[['Estado',arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
   $('sumH').textContent=arrived?'¡Llegaste!':'Ruta terminada';
   $('sumT').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('');
   $('sumN').textContent=navigator.onLine?'El reporte ya se envió al panel de tu empresa.':'Sin internet: el reporte se enviará solo cuando vuelva la conexión.';
