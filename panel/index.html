@@ -63,6 +63,7 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
       <div class="err" id="aErr"></div>
       <button class="btn pri full" id="aGo">Entrar</button>
       <button type="button" class="btn full" id="aReset" style="margin-top:8px;background:transparent">Olvidé mi contraseña</button>
+      <p class="note" style="text-align:center"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="eliminar-cuenta.html" target="_blank" rel="noopener">Eliminar una cuenta</a></p>
     </form>
   </div>
 </section>
@@ -199,6 +200,11 @@ body.isbase .adm{display:none!important}
       <div class="code" id="dCode">—</div>
       <div class="tools"><button class="btn sm" id="dCopy">Copiar</button><button class="btn sm adm" id="dNew">Generar código nuevo</button></div>
       <p class="note">Con este código se unen <b>operadores</b> (en la app: <b id="dInst"></b>) y <b>usuarios del panel</b> (en esta página, «Unirme a empresa»). Nadie entra hasta que un administrador lo acepte.</p>
+      <h3>Mi cuenta</h3>
+      <div id="meBox"><button class="btn sm" id="delOpen">Eliminar mi cuenta</button> <a class="note" href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
+        <div id="delBox" class="detail" hidden><p style="margin-top:0">Se borran tu acceso, tu nombre y tu correo. <b>No se puede deshacer.</b> Si eres el único administrador, primero nombra a otro.</p>
+          <label class="f">Escribe tu contraseña para confirmar<input id="delPass" type="password" autocomplete="current-password"></label>
+          <div class="tools"><button class="btn warn" id="delGo">Eliminar definitivamente</button><button class="btn" id="delNo">Cancelar</button></div></div></div>
       <p class="note" id="baseNote" hidden>Tu perfil es <b>Base</b>: puedes ver a los usuarios, pero solo un administrador puede aceptar, negar o quitar.</p>
     </div>
   </aside>
@@ -212,6 +218,7 @@ body.isbase .adm{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="geo.js"></script>
+<script src="cuenta.js"></script>
 <script>
 {
 const {hav,cumul,simplify,enc,dec,nearestIdx,fromSteps,geoTurns,mText,fmtDist,parseTrack,gpx}=RF;
@@ -466,6 +473,13 @@ $('hCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 /* ---------- Choferes ---------- */
 async function loadInvite(){try{const s=await db.collection('invites').where('accountId','==',ACC).limit(1).get();$('dCode').textContent=s.empty?'—':s.docs[0].id;}catch(er){toast(errMsg(er),true);}
   $('dInst').textContent=new URL('instalar.html',location.href).href;}
+$('delOpen').onclick=()=>{$('delBox').hidden=false;$('delPass').value='';$('delPass').focus();};
+$('delNo').onclick=()=>{$('delBox').hidden=true;};
+$('delGo').onclick=async()=>{const pass=$('delPass').value;if(!pass){toast('Escribe tu contraseña.',true);return;}
+  $('delGo').disabled=true;
+  try{stopAll();await eliminarCuenta(auth,db,auth.currentUser.email,pass);toast('Tu cuenta se eliminó.');show('vAuth');}
+  catch(er){toast(errMsg(er),true);if(auth.currentUser)boot(auth.currentUser);}
+  $('delGo').disabled=false;};
 $('dNew').onclick=async()=>{if(U.role!=='admin')return;if(!$('dNew').dataset.sure&&$('dCode').textContent!=='—'){$('dNew').dataset.sure=1;$('dNew').textContent='¿Seguro? El código anterior dejará de servir';setTimeout(()=>{delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';},4000);return;}
   delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';
   try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');}catch(er){toast(errMsg(er),true);}};

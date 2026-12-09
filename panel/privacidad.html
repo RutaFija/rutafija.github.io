@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a6b3c">
+<title>Política de privacidad · Ruta Fija</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--bg:light-dark(#fff,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#5b646a,#a6afb5);--line:light-dark(#e2e5e7,#363c41)}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 Overpass,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--verde);color:#fff;padding:28px max(5vw,16px) 24px;border-bottom:5px solid var(--amarillo)}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:14px 0 4px}
+main{max-width:760px;margin:0 auto;padding:24px max(5vw,16px) 60px}
+h2{font-size:21px;margin:30px 0 6px;padding-top:12px;border-top:1px solid var(--line)}
+.mut{color:var(--mut);font-size:15px}
+.blank{background:#fff3c4;color:#5c4500;padding:0 6px;border-radius:4px}
+ul{padding-left:22px}li{margin:4px 0}
+a{color:var(--verde);font-weight:600}
+</style>
+</head>
+<body>
+<header><span class="plate">Ruta Fija</span><h1>Política de privacidad</h1><div>App para operadores y panel de control</div></header>
+<main>
+<p class="mut">Última actualización: 9 de diciembre de 2026</p>
+
+<h2>Quién es responsable de tus datos</h2>
+<p>El responsable de los datos es <b data-k="responsable"></b>, que ofrece la app Ruta Fija y su panel de control. Para cualquier tema de privacidad escribe a <b data-k="contacto"></b>.<span data-show="domicilio"> Domicilio: <span data-k="domicilio"></span>.</span></p>
+<p>Cada empresa que usa Ruta Fija administra a sus propios usuarios y rutas. Si eres operador, tu empresa decide qué rutas te asigna y consulta tus recorridos.</p>
+
+<h2>Qué datos recogemos</h2>
+<ul>
+  <li><b>Datos de tu cuenta:</b> nombre, correo electrónico y la empresa a la que perteneces. La contraseña la guarda Google Firebase cifrada, y nosotros no podemos verla.</li>
+  <li><b>Ubicación precisa (solo operadores):</b> mientras tienes una ruta iniciada en la app, incluso con la pantalla apagada o la app minimizada. Siempre se muestra la notificación «Ruta en curso». La app <b>no</b> usa tu ubicación cuando no tienes una ruta iniciada.</li>
+  <li><b>Datos del recorrido:</b> puntos del trayecto con fecha y hora, avance, salidas de ruta, paradas, hora de inicio y fin, y el reporte final.</li>
+</ul>
+
+<h2>Para qué los usamos</h2>
+<ul>
+  <li>Guiarte por la ruta fija asignada y avisarte si te sales de ella.</li>
+  <li>Mostrar a los administradores de tu empresa tu ubicación y avance durante la ruta.</li>
+  <li>Guardar el historial y los reportes de los recorridos de tu empresa.</li>
+</ul>
+<p>No vendemos tus datos, no los usamos para publicidad y no los compartimos con terceros fuera de tu empresa, salvo con los proveedores técnicos que hacen funcionar el servicio.</p>
+
+<h2>Proveedores técnicos</h2>
+<ul>
+  <li><b>Google Firebase</b> (Authentication y Cloud Firestore): almacena las cuentas y los datos de rutas y recorridos.</li>
+  <li><b>OpenStreetMap</b>: proporciona las imágenes del mapa. Para mostrarlas, tu teléfono les solicita la zona del mapa que estás viendo.</li>
+  <li><b>OSRM</b>: calcula el trazo por calles cuando un administrador crea una ruta en el panel. Solo recibe los puntos de la ruta, no la ubicación de los operadores.</li>
+</ul>
+
+<h2>Cuánto tiempo los guardamos</h2>
+<p>Los datos de tu cuenta se conservan mientras la cuenta exista. Los recorridos y reportes forman parte del historial de trabajo de tu empresa y se conservan mientras la empresa los necesite o hasta que pida borrarlos.</p>
+
+<h2>Cómo eliminar tu cuenta</h2>
+<p>Puedes eliminar tu cuenta en cualquier momento:</p>
+<ul>
+  <li>En la app de operadores: <b>Mis rutas → Eliminar mi cuenta</b>.</li>
+  <li>En el panel: <b>Usuarios → Eliminar mi cuenta</b>.</li>
+  <li>Desde la web, sin instalar nada: <a href="eliminar-cuenta.html">página para eliminar tu cuenta</a>.</li>
+</ul>
+<p>Al eliminarla se borran tu acceso, tu nombre, tu correo y tu última ubicación. El historial de recorridos ya realizados conserva tu nombre como parte de los registros de trabajo de tu empresa. Si quieres que también se borre, pídelo a <b data-k="contacto"></b>.</p>
+
+<h2>Tus derechos</h2>
+<p>Puedes pedir acceso, rectificación, cancelación u oposición al uso de tus datos (derechos ARCO) escribiendo a <b data-k="contacto"></b>. Te responderemos en un plazo máximo de 20 días hábiles.</p>
+
+<h2>Menores de edad</h2>
+<p>Ruta Fija es una herramienta de trabajo y no está dirigida a menores de 18 años.</p>
+
+<h2>Cambios a esta política</h2>
+<p>Si cambiamos esta política, actualizaremos la fecha de arriba y, si el cambio es importante, lo avisaremos en la app.</p>
+</main>
+<script src="config.js"></script>
+<script>
+{
+const L=(window.CONFIG&&CONFIG.legal)||{};
+const ph={responsable:'[Nombre del responsable]',contacto:'[Correo de contacto]',domicilio:''};
+document.querySelectorAll('[data-k]').forEach(el=>{const v=(L[el.dataset.k]||'').trim();if(v)el.textContent=v;else{el.textContent=ph[el.dataset.k];el.classList.add('blank');}});
+document.querySelectorAll('[data-show]').forEach(el=>{if(!(L[el.dataset.show]||'').trim())el.hidden=true;});
+}
+</script>
+</body>
+</html>

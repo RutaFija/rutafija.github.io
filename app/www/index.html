@@ -12,7 +12,7 @@
    PICTURE: mapa a pantalla completa con la ruta; placa de indicación arriba
    COLOUR/TYPE: verde #0a6b3c, asfalto #1c1f22, amarillo #f6c445, rojo #d3302f; tipografía del sistema (funciona sin internet)
    LAYOUT: pantallas completas: acceso, mis rutas, navegación */
-:root{--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:#fff;--ink:#16191b;--mut:#5b646a;--line:#e2e5e7;--field:#f1f3f4}
+:root{--sat:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:#fff;--ink:#16191b;--mut:#5b646a;--line:#e2e5e7;--field:#f1f3f4}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{font:17px/1.45 system-ui,Roboto,sans-serif;color:var(--ink);background:var(--asfalto);overflow:hidden}
@@ -23,7 +23,7 @@ button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
 .plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
 .note{font-size:15px;color:var(--mut);margin:8px 0 0}
-.screen{position:fixed;inset:0;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.screen{position:fixed;inset:0;overflow:auto;padding:calc(16px + var(--sat)) 16px calc(16px + var(--sab))}
 [hidden]{display:none!important}
 #toast{position:fixed;z-index:3000;left:50%;top:42%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;background:var(--amarillo);color:#1c1f22;font-weight:800;font-size:20px;padding:14px 20px;border-radius:12px;box-shadow:0 8px 30px #0006;transition:.25s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
@@ -57,12 +57,13 @@ label.f input{display:block;width:100%;margin-top:4px;padding:12px;border:1px so
     <label class="f">Contraseña<input id="lPass" type="password" required minlength="6" autocomplete="current-password"></label>
     <div class="err" id="lErr"></div>
     <button class="btn pri full big" id="lGo">Entrar</button>
+    <p class="note" style="text-align:center;margin-top:14px"><a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a></p>
   </form>
 </section>
 
 <style>
 #sList{background:#eef1ef}
-.hdr{display:flex;align-items:center;gap:10px;margin:-16px -16px 14px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)}
+.hdr{display:flex;align-items:center;gap:10px;margin:-16px -16px 14px;padding:calc(14px + var(--sat)) 16px 14px;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)}
 .hdr .who{flex:1;line-height:1.2}.hdr .who b{display:block;font-size:19px}.hdr .who span{font-size:14px;color:#c9d0d4}
 .hdr .btn{background:#30363a;color:#fff;min-height:40px}
 h2{font-size:22px;margin:6px 0 10px}
@@ -72,28 +73,38 @@ h2{font-size:22px;margin:6px 0 10px}
 .as .s{color:var(--mut);font-size:15px;margin:4px 0 12px}
 .as .nt{background:#fff8dc;border-radius:8px;padding:8px 10px;font-size:15px;margin-bottom:12px}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
+.foot{text-align:center;font-size:15px;margin:24px 0 8px;color:var(--mut)}.foot a,.lnk{color:var(--verde);font-weight:700}
 </style>
 <section id="sList" class="screen" hidden>
   <div class="hdr"><span class="plate">Ruta</span><div class="who"><b id="wName"></b><span id="wAcc"></span></div><button class="btn" id="bOut">Salir</button></div>
   <h2>Mis rutas</h2>
   <div id="aList"></div>
+  <p class="foot"><a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a> · <a href="#" id="delOpen">Eliminar mi cuenta</a></p>
+  <div class="over" id="del" hidden style="position:fixed">
+    <h2>Eliminar mi cuenta</h2>
+    <p>Se borran tu acceso, tu nombre, tu correo y tu última ubicación. Los recorridos ya hechos se quedan en el historial de tu empresa. <b>No se puede deshacer.</b></p>
+    <label class="f">Escribe tu contraseña para confirmar<input id="delPass" type="password" autocomplete="current-password"></label>
+    <div class="err" id="delErr"></div>
+    <button class="btn warn big" id="delGo">Eliminar definitivamente</button>
+    <button class="btn" id="delNo">Cancelar</button>
+  </div>
 </section>
 
 <style>
 #sNav{padding:0}
 #map{position:absolute;inset:0;background:#dfe3e0}
-#sNav .leaflet-top{top:calc(130px + env(safe-area-inset-top))}
-#sign{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:14px;align-items:center;padding:12px 16px;background:var(--verde);color:#fff;border:3px solid #fff;outline:3px solid var(--verde);border-radius:12px;box-shadow:0 8px 24px #0006}
+#sNav .leaflet-top{top:calc(130px + var(--sat))}
+#sign{position:absolute;z-index:1000;top:calc(10px + var(--sat));left:10px;right:10px;display:flex;gap:14px;align-items:center;padding:12px 16px;background:var(--verde);color:#fff;border:3px solid #fff;outline:3px solid var(--verde);border-radius:12px;box-shadow:0 8px 24px #0006}
 #sign.off{background:var(--rojo);outline-color:var(--rojo)}#sign.wait{background:#3b4247;outline-color:#3b4247}
 .arw{flex:none;width:64px;height:64px;transition:transform .3s}.arw svg{width:100%;height:100%;fill:#fff}
 .dist{font-size:40px;font-weight:800;line-height:1;white-space:nowrap}
 .txt{font-size:19px;line-height:1.2;margin-top:4px}
-.pill{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(134px + env(safe-area-inset-bottom));padding:8px 16px;border-radius:99px;background:#3b4247;color:#fff;font-weight:800;font-size:15px;white-space:nowrap;box-shadow:0 4px 14px #0005}
+.pill{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(134px + var(--sab));padding:8px 16px;border-radius:99px;background:#3b4247;color:#fff;font-weight:800;font-size:15px;white-space:nowrap;box-shadow:0 4px 14px #0005}
 .pill.ok{background:var(--verde)}.pill.off{background:var(--rojo)}
-#bar{position:absolute;z-index:1000;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--asfalto);color:#fff;border-top:4px solid var(--amarillo)}
+#bar{position:absolute;z-index:1000;left:0;right:0;bottom:0;padding:12px 14px calc(12px + var(--sab));background:var(--asfalto);color:#fff;border-top:4px solid var(--amarillo)}
 #bar .meta{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}#bar .meta b{font-size:18px}#bar .meta span{color:#c9d0d4;font-size:15px}
 #bar .tools{display:flex;gap:8px;margin-top:10px}#bar .tools .btn{flex:1;background:#30363a;color:#fff}#bar .tools .btn.warn{background:var(--rojo)}#bar .tools .btn.pri{background:var(--verde)}
-.over{position:absolute;z-index:1100;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#fff;border-radius:16px;padding:20px;box-shadow:0 10px 40px #0007;max-height:calc(100% - 40px);overflow:auto}
+.over{position:absolute;z-index:1100;left:12px;right:12px;bottom:calc(12px + var(--sab));background:#fff;border-radius:16px;padding:20px;box-shadow:0 10px 40px #0007;max-height:calc(100% - 40px);overflow:auto}
 .over h2{font-size:26px;margin:0 0 6px}
 .over .btn{width:100%;margin-top:10px}
 .over table{width:100%;border-collapse:collapse;font-size:16px}
@@ -137,13 +148,14 @@ window.addEventListener('error',e=>{const b=document.getElementById('boot');if(b
 window.addEventListener('unhandledrejection',e=>{const b=document.getElementById('boot');if(b&&!b.hidden)b.querySelector('p').textContent='Error al iniciar: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <script src="vendor/capacitor.js"></script>
-<script>if(!(window.Capacitor&&window.Capacitor.registerPlugin))document.write('<script src="https://cdn.jsdelivr.net/npm/@capacitor/core@7/dist/capacitor.js"><\/script>');</script>
+<script>if(!(window.Capacitor&&window.Capacitor.registerPlugin))document.write('<script src="https://cdn.jsdelivr.net/npm/@capacitor/core@8/dist/capacitor.js"><\/script>');</script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="geo.js"></script>
+<script src="cuenta.js"></script>
 <script>
 {
 const {hav,bearing,cumul,segInfo,dec,mText,lcFirst,fmtDist,sayDist,ANG}=RF;
@@ -333,6 +345,18 @@ $('bCenter').onclick=()=>{if(!NAV)return;NAV.follow=true;$('bCenter').classList.
 $('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'Voz: no':'Voz: sí';if(muted){if(TTS)TTS.stop().catch(()=>{});else try{speechSynthesis.cancel();}catch(e){}}};
 let armed=0;$('bEnd').onclick=()=>{if(!NAV||NAV.done)return;if(Date.now()-armed<4000){finish(false);return;}armed=Date.now();$('bEnd').textContent='¿Seguro? Toca otra vez';setTimeout(()=>{$('bEnd').textContent='Terminar';},4000);};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&NAV&&!NAV.done)try{navigator.wakeLock?.request('screen').then(l=>NAV.lock=l).catch(()=>{});}catch(e){}});
+
+/* Enlaces a páginas del sitio (se abren en el navegador del teléfono) */
+document.addEventListener('click',e=>{const a=e.target.closest('a.lnk');if(!a)return;e.preventDefault();
+  const url=(CONFIG.siteUrl||'')+a.dataset.url;if(!CONFIG.siteUrl){toast('Página no disponible');return;}location.href=url;});
+/* Eliminar cuenta */
+$('delOpen').onclick=e=>{e.preventDefault();$('del').hidden=false;$('delErr').textContent='';$('delPass').value='';};
+$('delNo').onclick=()=>{$('del').hidden=true;};
+$('delGo').onclick=async()=>{const pass=$('delPass').value;if(!pass){$('delErr').textContent='Escribe tu contraseña.';return;}
+  $('delGo').disabled=true;$('delErr').textContent='';
+  try{if(listUnsub){listUnsub();listUnsub=null;}await eliminarCuenta(auth,db,auth.currentUser.email,pass);$('del').hidden=true;show('sLogin');$('lErr').textContent='Tu cuenta se eliminó.';}
+  catch(er){$('delErr').textContent=errMsg(er);if(auth.currentUser&&!listUnsub)listen();}
+  $('delGo').disabled=false;};
 
 /* Botón «atrás» de Android: durante la ruta, minimiza en lugar de cerrar (el GPS sigue activo) */
 if(APP)APP.addListener('backButton',()=>{if(NAV&&!NAV.done){APP.minimizeApp();toast('La ruta sigue activa');}else if(NAV){leaveNav();}else APP.exitApp();});

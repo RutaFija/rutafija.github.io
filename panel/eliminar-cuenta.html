@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a6b3c">
+<title>Eliminar mi cuenta · Ruta Fija</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:17px/1.5 Overpass,system-ui,sans-serif;background:var(--verde);color:#16191b;display:grid;place-items:center;padding:20px}
+.c{width:min(460px,100%);background:#fff;border:4px solid #fff;outline:3px solid var(--verde);border-radius:16px;padding:24px;box-shadow:0 20px 60px #0005}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
+h1{font-size:30px;line-height:1.1;margin:12px 0 6px}
+label{display:block;font-size:14px;font-weight:700;color:#5b646a;margin-top:12px}
+input{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid #e2e5e7;border-radius:10px;background:#f1f3f4;font:inherit;font-size:17px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:600;color:#16191b}.chk input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--rojo)}
+button{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:12px;background:var(--rojo);color:#fff;font:inherit;font-weight:800;font-size:18px;cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+.err{color:var(--rojo);font-weight:700;min-height:24px;margin-top:10px}
+.n{font-size:15px;color:#5b646a}
+.ok{background:#cdeedb;color:#064a28;padding:14px;border-radius:10px;font-weight:700}
+a{color:var(--verde);font-weight:600}
+</style>
+</head>
+<body>
+<div class="c">
+  <span class="plate">Ruta Fija</span>
+  <h1>Eliminar mi cuenta</h1>
+  <div id="form">
+    <p class="n">Sirve para operadores y usuarios del panel. Se borran tu acceso, tu nombre, tu correo y tu última ubicación. Los recorridos ya hechos se quedan en el historial de tu empresa (<a href="privacidad.html">más detalles</a>).</p>
+    <form id="f">
+      <label>Correo de tu cuenta<input id="m" type="email" required autocomplete="email"></label>
+      <label>Contraseña<input id="p" type="password" required autocomplete="current-password"></label>
+      <label class="chk"><input type="checkbox" id="k" required> Entiendo que esto no se puede deshacer.</label>
+      <div class="err" id="e"></div>
+      <button id="b">Eliminar mi cuenta</button>
+    </form>
+  </div>
+  <p class="ok" id="done" hidden>Tu cuenta se eliminó. Ya puedes desinstalar la app.</p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="cuenta.js"></script>
+<script>
+{
+firebase.initializeApp(CONFIG.firebase);
+const auth=firebase.auth(),db=firebase.firestore();
+const ERR={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Correo o contraseña incorrectos.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.'};
+document.getElementById('f').onsubmit=async ev=>{ev.preventDefault();const b=document.getElementById('b'),e=document.getElementById('e');e.textContent='';b.disabled=true;
+  try{await eliminarCuenta(auth,db,document.getElementById('m').value.trim(),document.getElementById('p').value);
+    document.getElementById('form').hidden=true;document.getElementById('done').hidden=false;}
+  catch(er){e.textContent=ERR[er.code]||er.message||'No se pudo eliminar la cuenta.';await auth.signOut().catch(()=>{});}
+  b.disabled=false;};
+}
+</script>
+</body>
+</html>

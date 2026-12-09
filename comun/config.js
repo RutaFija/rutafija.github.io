@@ -21,6 +21,13 @@ window.CONFIG = {
   // Servicio que ajusta el trazo a las calles en el panel (servidor público de prueba de OSRM).
   routing: "https://router.project-osrm.org/route/v1/driving/",
 
+  // Datos para la política de privacidad (página privacidad.html). Escríbelos tal como quieres que aparezcan.
+  legal: {
+    responsable: "",        // Nombre de tu empresa o persona responsable de los datos
+    contacto: "",           // Correo de contacto para temas de privacidad
+    domicilio: ""           // Domicilio (opcional)
+  },
+
   // Cada cuántos segundos la app manda la ubicación del chofer al panel.
   liveEverySeconds: 15
 };
