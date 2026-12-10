@@ -28,6 +28,25 @@ window.CONFIG = {
     domicilio: ""           // Domicilio (opcional)
   },
 
+  // Buscador de direcciones del panel (Nominatim de OpenStreetMap). País para priorizar resultados ("" = todos).
+  geocoder: "https://nominatim.openstreetmap.org/search",
+  geocoderCountry: "mx",
+
+  // Donativos: datos que ven las empresas en la pestaña «Donativo» del panel.
+  // Deja vacío ("") lo que no quieras mostrar.
+  apoyo: {
+    pestana: "Donativo",      // Nombre de la pestaña
+    banco: "",                // Ej. "BBVA"
+    beneficiario: "",         // Nombre del titular de la cuenta
+    clabe: "",                // CLABE interbancaria (18 dígitos)
+    cuenta: "",               // Número de cuenta (opcional)
+    tarjeta: "",              // Número de tarjeta para depósito en OXXO u otro (opcional)
+    concepto: "",             // Ej. "Donativo Ruta Fija + nombre de tu empresa"
+    montoSugerido: "",        // Ej. "$500 MXN"
+    linkPago: "",             // Link de pago con tarjeta (Mercado Pago, Stripe, etc.)
+    mensaje: ""               // Texto propio para la versión de prueba (opcional)
+  },
+
   // Cada cuántos segundos la app manda la ubicación del chofer al panel.
   liveEverySeconds: 15
 };

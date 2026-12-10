@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1c1f22">
+<meta name="robots" content="noindex">
+<title>Super administrador · Ruta Fija</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: consola interna del dueño del sistema, sobria
+   IDEA: tablero de control vial: asfalto con franja amarilla
+   PICTURE: dos tablas: donativos por revisar y empresas
+   COLOUR/TYPE: asfalto #1c1f22, verde #0a6b3c, amarillo #f6c445, rojo #d3302f; Overpass
+   LAYOUT: una columna, tablas a todo lo ancho, apiladas en celular */
+:root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:light-dark(#f4f5f4,#16191b);--card:light-dark(#fff,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#5b646a,#a6afb5);--line:light-dark(#e2e5e7,#363c41);--field:light-dark(#f1f3f4,#2b3034)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.5 Overpass,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:12px;padding:14px max(4vw,16px);background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)}
+header b{flex:1;font-size:19px}
+.plate{background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
+main{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px}
+h2{font-size:20px;margin:28px 0 8px}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px #0001;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 12px;border:0;border-radius:9px;background:var(--field);color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap;margin:2px}
+.btn.pri{background:var(--verde);color:#fff}.btn.warn{background:var(--rojo);color:#fff}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.pro{background:#cdeedb;color:#064a28}.tag.trial{background:#fff3c4;color:#5c4500}
+.mut{color:var(--mut);font-size:14px}
+.empty{padding:16px;color:var(--mut)}
+.login{max-width:420px;margin:40px auto;background:var(--card);border-radius:14px;padding:24px;box-shadow:0 10px 40px #0002}
+label{display:block;font-size:14px;font-weight:700;color:var(--mut);margin-top:12px}
+input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}
+.err{color:var(--rojo);font-weight:700;min-height:22px;margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 12px}td.n{text-align:left}}
+</style>
+</head>
+<body>
+<header><span class="plate">Ruta Fija</span><b>Super administrador</b><button class="btn" id="out" hidden>Salir</button></header>
+<main>
+  <form class="login" id="fLogin" hidden>
+    <h1>Entrar</h1>
+    <p class="mut">Solo para el dueño del sistema.</p>
+    <label>Correo<input id="m" type="email" required autocomplete="email"></label>
+    <label>Contraseña<input id="p" type="password" required autocomplete="current-password"></label>
+    <div class="err" id="e"></div>
+    <button class="btn pri" style="width:100%;min-height:48px">Entrar</button>
+  </form>
+
+  <div id="app" hidden>
+    <h1>Donativos y empresas</h1>
+    <p class="mut" id="sum"></p>
+    <h2>Donativos por revisar</h2>
+    <div class="card"><table><thead><tr><th>Empresa</th><th>Monto</th><th>Fecha / folio</th><th>Quién avisó</th><th></th></tr></thead><tbody id="pend"></tbody></table></div>
+    <h2>Empresas</h2>
+    <div class="card"><table><thead><tr><th>Empresa</th><th>Versión</th><th>Usuarios activos</th><th>Donativos confirmados</th><th></th></tr></thead><tbody id="accs"></tbody></table></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2});
+firebase.initializeApp(CONFIG.firebase);
+const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
+let ACCS={},PAYS=[],USERS=[];
+
+$('fLogin').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
+  try{await auth.signInWithEmailAndPassword($('m').value.trim(),$('p').value);}catch(_){$('e').textContent='Correo o contraseña incorrectos.';}};
+$('out').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(async u=>{
+  $('out').hidden=!u;$('app').hidden=true;$('fLogin').hidden=!!u;
+  if(!u)return;
+  const sa=await db.doc('superadmins/'+u.uid).get().catch(()=>null);
+  if(!sa||!sa.exists){$('fLogin').hidden=false;$('e').innerHTML=`Esta cuenta no es super administrador. Su UID es <b>${esc(u.uid)}</b> (lo necesitas para darla de alta, paso 2 de la guía).`;await auth.signOut();$('fLogin').hidden=false;return;}
+  $('app').hidden=false;load();});
+
+async function load(){
+  try{
+    const [a,p,us]=await Promise.all([db.collection('accounts').get(),db.collectionGroup('payments').get(),db.collection('users').get()]);
+    ACCS={};a.forEach(d=>ACCS[d.id]={id:d.id,...d.data()});
+    PAYS=p.docs.map(d=>({id:d.id,ref:d.ref,acc:d.ref.parent.parent.id,...d.data()}));
+    USERS=us.docs.map(d=>d.data());
+    render();
+  }catch(er){$('sum').textContent='No se pudo leer: '+(er.message||er)+'. Revisa que publicaste las reglas versión 3.';}
+}
+function render(){
+  const accs=Object.values(ACCS),pro=a=>(a.plan||'pro')==='pro';
+  $('sum').textContent=`${accs.length} empresas · ${accs.filter(pro).length} con versión completa · ${accs.filter(a=>!pro(a)).length} en prueba`;
+  const pend=PAYS.filter(p=>p.status==='reported').sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('pend').innerHTML=pend.length?pend.map(p=>`<tr data-p="${esc(p.id)}" data-a="${esc(p.acc)}"><td><b>${esc(ACCS[p.acc]?.name||p.accountName||p.acc)}</b><div class="mut">${pro(ACCS[p.acc]||{})?'<span class="tag pro">Completa</span>':'<span class="tag trial">Prueba</span>'}</div></td><td class="n"><b>${money(p.amount)}</b></td><td>${esc(p.date)}<div class="mut">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}</div></td><td>${esc(p.byName)}<div class="mut">${esc(p.byEmail)}</div></td><td><button class="btn pri" data-x="ok">Confirmar y activar</button><button class="btn" data-x="no">No llegó</button></td></tr>`).join('')
+    :'<tr><td class="empty" colspan="5">No hay donativos por revisar.</td></tr>';
+  const act=id=>USERS.filter(u=>u.accountId===id&&(u.status||'active')==='active'&&u.active!==false);
+  $('accs').innerHTML=accs.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(a=>{const us=act(a.id),panel=us.filter(u=>u.role!=='driver').length,drv=us.length-panel;
+    const paid=PAYS.filter(p=>p.acc===a.id&&p.status==='verified').reduce((t,p)=>t+(+p.amount||0),0);
+    return `<tr data-a="${esc(a.id)}"><td><b>${esc(a.name)}</b><div class="mut">${a.createdAt?a.createdAt.toDate().toLocaleDateString('es-MX'):'—'}</div></td><td>${pro(a)?'<span class="tag pro">Completa</span>':'<span class="tag trial">Prueba</span>'}</td><td>${panel} panel · ${drv} operadores</td><td class="n">${paid?money(paid):'—'}</td><td>${pro(a)?'<button class="btn" data-x="trial">Pasar a prueba</button>':'<button class="btn pri" data-x="pro">Activar completa</button>'}</td></tr>`;}).join('');
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('button[data-x]');if(!b)return;const tr=b.closest('tr'),acc=tr.dataset.a,x=b.dataset.x;
+  if((x==='no'||x==='trial')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
+  b.disabled=true;
+  try{const bt=db.batch(),accRef=db.doc('accounts/'+acc);
+    if(x==='ok'){const p=PAYS.find(q=>q.id===tr.dataset.p&&q.acc===acc);bt.update(p.ref,{status:'verified',reviewedAt:ST(),reply:'Gracias, se activó la versión completa.'});bt.update(accRef,{plan:'pro',proSince:ST()});}
+    if(x==='no'){const p=PAYS.find(q=>q.id===tr.dataset.p&&q.acc===acc);bt.update(p.ref,{status:'rejected',reviewedAt:ST(),reply:'No encontramos este depósito. Revisa el folio o escríbenos.'});}
+    if(x==='pro')bt.update(accRef,{plan:'pro',proSince:ST()});
+    if(x==='trial')bt.update(accRef,{plan:'trial'});
+    await bt.commit();await load();
+  }catch(er){b.disabled=false;$('sum').textContent='Error: '+(er.message||er);}
+});
+}
+</script>
+</body>
+</html>

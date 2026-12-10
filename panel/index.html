@@ -122,6 +122,9 @@ body.isbase .adm{display:none!important}
 .srch{display:flex;gap:6px;margin-top:2px}.srch input{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
 #sRes .item{padding:8px 0}#sRes .t{font-size:14px;line-height:1.3}#sRes .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 #ePts .mv{width:28px;height:32px;border:0;border-radius:6px;background:var(--field);cursor:pointer;color:var(--mut);padding:0}
+.top .trial{background:var(--amarillo);color:#1c1f22}
+.bank{width:100%;border-collapse:collapse;font-size:15px}.bank th{text-align:left;color:var(--mut);font-weight:600;padding:6px 10px 6px 0;width:38%;vertical-align:top;border-bottom:1px solid var(--line)}.bank td{padding:6px 0;border-bottom:1px solid var(--line);font-weight:700;overflow-wrap:anywhere}
+.plan{font-size:20px;font-weight:800;margin:0 0 4px}
 .code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
@@ -146,9 +149,9 @@ body.isbase .adm{display:none!important}
 </style>
 <div id="vApp" hidden>
   <aside id="side">
-    <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm" id="bOut">Salir</button></div>
+    <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm trial" id="trialBadge" hidden>Versión de prueba</button><button class="btn sm" id="bOut">Salir</button></div>
     <nav class="tabs" id="tabs">
-      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Historial</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button>
+      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Historial</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Donativo</button>
     </nav>
 
     <div class="tp" id="t-live">
@@ -197,7 +200,25 @@ body.isbase .adm{display:none!important}
       <ul class="list" id="hList" style="margin-top:8px"></ul>
     </div>
 
+    <div class="tp" id="t-don" hidden>
+      <div id="planBox" class="detail" style="margin-top:0"></div>
+      <h3>Datos para depósito o transferencia</h3>
+      <table class="bank"><tbody id="bank"></tbody></table>
+      <div class="tools"><button class="btn sm" id="bankCopy">Copiar datos</button><a class="btn sm pri" id="payLink" target="_blank" rel="noopener" hidden>Donar con tarjeta</a></div>
+      <div class="adm">
+        <h3>Ya hice mi donativo</h3>
+        <form id="payForm">
+          <div class="row2"><label class="f">Monto (MXN)<input id="pAmt" type="number" min="1" step="0.01" inputmode="decimal" required></label><label class="f">Fecha<input id="pDate" type="date" required></label></div>
+          <label class="f">Folio, referencia o número de operación<input id="pRef" maxlength="60" required></label>
+          <label class="f">Nota (opcional)<input id="pNote" maxlength="140"></label>
+          <button class="btn pri full" id="pGo" style="margin-top:12px">Avisar de mi donativo</button>
+        </form>
+        <ul class="list" id="payList" style="margin-top:8px"></ul>
+      </div>
+    </div>
+
     <div class="tp" id="t-drv" hidden>
+      <div class="detail" id="trialUsers" hidden style="margin-top:0"></div>
       <div id="reqBox" hidden><h3 style="margin-top:0;color:var(--rojo)">Solicitudes pendientes</h3><ul class="list" id="uPend"></ul></div>
       <h3>Panel: administradores y base</h3><ul class="list" id="uStaff"></ul>
       <h3>Operadores</h3><ul class="list" id="uDrv"></ul>
@@ -253,7 +274,7 @@ function setMode(m){mode=m;$('sgIn').classList.toggle('on',m==='in');$('sgUp').c
 $('sgIn').onclick=()=>setMode('in');$('sgUp').onclick=()=>setMode('up');$('sgJoin').onclick=()=>setMode('join');
 async function createCompany(uid,email,comp,name){
   const accRef=db.collection('accounts').doc();const b=db.batch();
-  b.set(accRef,{name:comp,ownerUid:uid,createdAt:ST()});
+  b.set(accRef,{name:comp,ownerUid:uid,createdAt:ST(),plan:'trial',driverSlot:''});
   b.set(db.doc('users/'+uid),{accountId:accRef.id,accountName:comp,role:'admin',status:'active',name,email,createdAt:ST()});
   await b.commit();
   await newInvite(accRef.id,comp);
@@ -311,7 +332,10 @@ function drawRoute(group,C,color='#12a35a'){const c=L.polyline(C,{color:'#06341d
 /* ---------- Datos en tiempo real ---------- */
 const DATA={users:[],drivers:[],routes:[],live:{},events:[],todayAsg:[]};
 const drvName=uid=>DATA.drivers.find(d=>d.id===uid)?.name||'Chofer';
+let ACCD={};const PRO=()=>(ACCD.plan||'pro')==='pro';
 function startData(){
+  unsubs.push(db.doc('accounts/'+ACC).onSnapshot(d=>{ACCD=d.data()||{};renderPlan();renderDrivers();}));
+  if(U.role==='admin')unsubs.push(col('payments').onSnapshot(s=>{renderPays(s.docs.map(d=>({id:d.id,...d.data()})));}));
   let firstU=true;
   unsubs.push(db.collection('users').where('accountId','==',ACC).onSnapshot(s=>{
     DATA.users=s.docs.map(d=>({id:d.id,...d.data(),st:d.data().status||(d.data().active===false?'removed':'active')})).sort((a,b)=>a.name.localeCompare(b.name));
@@ -563,9 +587,41 @@ $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[d
   if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
   const role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;
   const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
-  try{await db.doc('users/'+u.id).update(upd);toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
+  try{if(!await setUser(u,upd))return;toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
 $('t-drv').addEventListener('change',async e=>{if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
-  try{await db.doc('users/'+u.id).update({role:e.target.value});toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
+  try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
+/* Versión de prueba: 1 usuario de panel (el creador) y 1 operador activo */
+async function setUser(u,upd){
+  const willActive=(upd.status??u.st)==='active',role=upd.role??u.role;
+  if(PRO()||!willActive){await db.doc('users/'+u.id).update(upd);return true;}
+  if(role!=='driver'){toast('Versión de prueba: solo puede haber 1 usuario en el panel. Haz un donativo (pestaña Donativo) para agregar más.',true,9000);return false;}
+  const slot=ACCD.driverSlot||'',holder=slot&&slot!==u.id?DATA.users.find(x=>x.id===slot):null;
+  if(holder&&holder.st==='active'&&holder.role==='driver'){toast(`Versión de prueba: solo 1 operador activo (${holder.name}). Quítalo o haz un donativo para agregar más.`,true,9000);return false;}
+  const b=db.batch();if(slot!==u.id)b.update(db.doc('accounts/'+ACC),{driverSlot:u.id});b.update(db.doc('users/'+u.id),upd);await b.commit();return true;}
+/* Donativo */
+const AP=CONFIG.apoyo||{};
+$('tabDon').textContent=AP.pestana||'Donativo';
+const BANK=[['Banco',AP.banco],['Beneficiario',AP.beneficiario],['CLABE',AP.clabe],['Número de cuenta',AP.cuenta],['Tarjeta',AP.tarjeta],['Concepto',AP.concepto],['Monto sugerido',AP.montoSugerido]].filter(x=>(x[1]||'').trim());
+$('bank').innerHTML=BANK.length?BANK.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join(''):'<tr><td class="note" style="font-weight:400">Aún no hay datos bancarios. Se configuran en comun/config.js, sección «apoyo».</td></tr>';
+$('bankCopy').hidden=!BANK.length;
+if((AP.linkPago||'').trim()){$('payLink').href=AP.linkPago.trim();$('payLink').hidden=false;}
+$('bankCopy').onclick=async()=>{try{await navigator.clipboard.writeText(BANK.map(x=>`${x[0]}: ${x[1]}`).join('\n'));toast('Datos copiados');}catch(_){toast('Selecciónalos y cópialos a mano');}};
+$('trialBadge').onclick=()=>tab('don');
+$('pDate').value=today();
+function renderPlan(){const pro=PRO();$('trialBadge').hidden=pro;
+  $('planBox').innerHTML=pro?`<p class="plan">Versión completa ✓</p><p class="note" style="margin:0">Gracias por tu apoyo. Puedes tener todos los usuarios de panel y operadores que necesites.</p>`
+    :`<p class="plan">Versión de prueba</p><p style="margin:0">Incluye <b>1 usuario de panel</b> y <b>1 operador</b>. Con un donativo se activa la versión completa, sin límite de usuarios.</p><p class="note">${esc(AP.mensaje||'Haz tu depósito, transferencia o pago con tarjeta y avísanos abajo. Activaremos la versión completa al confirmarlo.')}</p>`;
+  $('trialUsers').hidden=pro;
+  $('trialUsers').innerHTML=pro?'':'<b>Versión de prueba:</b> 1 usuario de panel y 1 operador activo. <a href="#" id="goDon">Hacer un donativo</a> para agregar más.';
+  const g=document.getElementById('goDon');if(g)g.onclick=e=>{e.preventDefault();tab('don');};}
+const PST={reported:['Recibido, en revisión','pending'],verified:['Confirmado','done'],rejected:['No se pudo confirmar','off']};
+function renderPays(list){list.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('payList').innerHTML=list.map(p=>`<li class="item"><div class="grow"><div class="t">$${Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})} · ${esc(p.date)}</div><div class="s">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}${p.reply?` · <b>${esc(p.reply)}</b>`:''}</div></div><span class="tag ${(PST[p.status]||PST.reported)[1]}">${(PST[p.status]||PST.reported)[0]}</span></li>`).join('');}
+$('payForm').onsubmit=async e=>{e.preventDefault();if(U.role!=='admin')return;$('pGo').disabled=true;
+  try{await col('payments').add({status:'reported',amount:+$('pAmt').value,date:$('pDate').value,ref:$('pRef').value.trim(),note:$('pNote').value.trim(),by:U.uid,byName:U.name,byEmail:U.email||'',accountName:U.accName,createdAt:ST()});
+    toast('Gracias. Revisaremos tu donativo y activaremos la versión completa.',false,7000);$('pAmt').value=$('pRef').value=$('pNote').value='';}
+  catch(er){toast(errMsg(er),true);}
+  $('pGo').disabled=false;};
 }
 </script>
 </body>
