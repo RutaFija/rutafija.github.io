@@ -35,15 +35,15 @@ window.CONFIG = {
   // Donativos: datos que ven las empresas en la pestaña «Donativo» del panel.
   // Deja vacío ("") lo que no quieras mostrar.
   apoyo: {
-    pestana: "Donativo",      // Nombre de la pestaña
-    banco: "",                // Ej. "BBVA"
-    beneficiario: "",         // Nombre del titular de la cuenta
-    clabe: "",                // CLABE interbancaria (18 dígitos)
-    cuenta: "",               // Número de cuenta (opcional)
-    tarjeta: "",              // Número de tarjeta para depósito en OXXO u otro (opcional)
-    concepto: "",             // Ej. "Donativo Ruta Fija + nombre de tu empresa"
-    montoSugerido: "",        // Ej. "$500 MXN"
-    linkPago: "",             // Link de pago con tarjeta (Mercado Pago, Stripe, etc.)
+    pestana: "Aportación",      // Nombre de la pestaña
+    banco: "Azteca",                // Ej. "BBVA"
+    beneficiario: "Edith Diaz Martinez",         // Nombre del titular de la cuenta
+    clabe: "1270 1001 3836 0664 08",                // CLABE interbancaria (18 dígitos)
+    cuenta: "3010 1383 6066 40",               // Número de cuenta (opcional)
+    tarjeta: "4027 6600 5508 1717",              // Número de tarjeta para depósito en OXXO u otro (opcional)
+    concepto: "Aportacion 'Empresa'",             // Ej. "Donativo Ruta Fija + nombre de tu empresa"
+    montoSugerido: "$250.00 pesos",        // Ej. "$500 MXN"
+    linkPago: "https://mpago.la/2vXL81u",             // Link de pago con tarjeta (Mercado Pago, Stripe, etc.)
     mensaje: ""               // Texto propio para la versión de prueba (opcional)
   },
 
