@@ -316,6 +316,8 @@ async function boot(u){
       unsubs.push(db.doc('users/'+u.uid).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending')boot(u);}));return;}
     show('vPend');$('pTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('pMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Si crees que es un error, habla con él.':'Un administrador quitó tu acceso a esta empresa.';return;}
   document.body.classList.toggle('isbase',U.role!=='admin');
+  unsubs.push(sesionUnica(db,u.uid,async()=>{stopAll();await auth.signOut();show('vAuth');
+    $('aErr').textContent='Tu cuenta se abrió en otro dispositivo o navegador, así que se cerró la sesión aquí. Solo puede haber una sesión a la vez.';}));
   ACC=U.accountId;
   const a=await db.doc('accounts/'+ACC).get();U.accName=a.data()?.name||'';
   $('accName').textContent=U.accName;show('vApp');setTimeout(()=>map.invalidateSize(),50);

@@ -187,7 +187,7 @@ firebase.initializeApp(CONFIG.firebase);
 setTimeout(()=>{if(!$('boot').hidden)$('boot').querySelector('p').textContent='Sigue cargando… Revisa que tengas internet.';},12000);
 const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
 db.enablePersistence().catch(()=>{});
-let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false;
+let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false,sessStop=null;
 const show=s=>['boot','sWait','sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
 const col=p=>db.collection(`accounts/${ACC}/${p}`);
 
@@ -205,7 +205,7 @@ $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lG
       registering=false;await boot(user);}
   }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
   $('lGo').disabled=false;};
-$('bOut').onclick=$('wOut').onclick=()=>{if(listUnsub)listUnsub();auth.signOut();};
+$('bOut').onclick=$('wOut').onclick=()=>{if(listUnsub)listUnsub();if(sessStop){sessStop();sessStop=null;}auth.signOut();};
 auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
 
 async function boot(u){
@@ -218,6 +218,12 @@ async function boot(u){
   if(status==='pending'){show('sWait');$('wTitle').textContent='Solicitud enviada';$('wMsg').textContent=`Pediste entrar a ${ME.accountName||'la empresa'}. Un administrador debe aceptarte para que veas tus rutas.`;
     listUnsub=db.doc('users/'+UID).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending'){listUnsub();listUnsub=null;boot(u);}});return;}
   if(status!=='active'){show('sWait');$('wTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('wMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Habla con tu despachador.':'Un administrador quitó tu acceso. Habla con tu despachador.';return;}
+  if(sessStop)sessStop();
+  sessStop=sesionUnica(db,UID,async()=>{sessStop=null;
+    if(NAV&&!NAV.done){unwatch();NAV.done=true;try{NAV.lock?.release();}catch(e){}}
+    NAV=null;if(listUnsub){listUnsub();listUnsub=null;}
+    await auth.signOut();show('sLogin');buzz();
+    $('lErr').textContent='Tu cuenta se abrió en otro teléfono, así que se cerró aquí. Solo puede usarse en un teléfono a la vez.';});
   $('wName').textContent=ME.name;
   db.doc('accounts/'+ACC).get().then(a=>$('wAcc').textContent=a.data()?.name||'').catch(()=>{});
   show('sList');listen();
