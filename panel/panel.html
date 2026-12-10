@@ -125,6 +125,13 @@ body.isbase .adm{display:none!important}
 .top .trial{background:var(--amarillo);color:#1c1f22}
 .bank{width:100%;border-collapse:collapse;font-size:15px}.bank th{text-align:left;color:var(--mut);font-weight:600;padding:6px 10px 6px 0;width:38%;vertical-align:top;border-bottom:1px solid var(--line)}.bank td{padding:6px 0;border-bottom:1px solid var(--line);font-weight:700;overflow-wrap:anywhere}
 .plan{font-size:20px;font-weight:800;margin:0 0 4px}
+#trialBar{flex:none;padding:10px 16px;background:#fff3c4;color:#3d2e00;font-size:14px;border-bottom:1px solid var(--line)}
+#trialBar.warn{background:#ffe1c2;color:#5a2a00}#trialBar.danger{background:#fbd5d4;color:#6d0f0e}
+#trialBar .bar{height:6px;border-radius:3px;background:#0002;margin-top:6px;overflow:hidden}#trialBar .bar i{display:block;height:100%;background:currentColor}
+#trialBar a{color:inherit;font-weight:800}
+body.expired #tabs button:not([data-t=don]){display:none}
+.endbox{border:3px solid var(--rojo);border-radius:12px;padding:14px;margin-bottom:6px}
+.endbox .plan{color:var(--rojo)}
 .code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
@@ -154,6 +161,7 @@ body.isbase .adm{display:none!important}
       <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Historial</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Donativo</button>
     </nav>
 
+    <div id="trialBar" hidden></div>
     <div class="tp" id="t-live">
       <div class="kpis"><div class="kpi"><b id="kOn">0</b><span>en ruta</span></div><div class="kpi off"><b id="kOff">0</b><span>fuera de ruta</span></div><div class="kpi"><b id="kDone">0</b><span>terminadas hoy</span></div></div>
       <h3>Choferes</h3><ul class="list" id="liveList"></ul>
@@ -290,7 +298,15 @@ $('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo
   try{
     if(mode==='in')await auth.signInWithEmailAndPassword(mail,pass);
     else if(mode==='up'){const comp=$('aComp').value.trim(),name=$('aName').value.trim();if(!comp||!name)throw {message:'Escribe el nombre de la empresa y el tuyo.'};
-      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);await createCompany(c.user.uid,mail,comp,name);registering=false;boot(c.user);}
+      registering=true;let user;
+      try{user=(await auth.createUserWithEmailAndPassword(mail,pass)).user;}
+      catch(e1){if(e1.code!=='auth/email-already-in-use')throw e1;
+        /* El correo ya existe (por ejemplo, su empresa anterior se eliminó): si la contraseña es correcta y no pertenece a otra empresa activa, se crea la nueva */
+        try{user=(await auth.signInWithEmailAndPassword(mail,pass)).user;}catch(_){throw {message:'Ese correo ya tiene cuenta y la contraseña no coincide. Usa «Olvidé mi contraseña».'};}
+        const cur=await db.doc('users/'+user.uid).get();
+        if(cur.exists&&(cur.data().status||'active')==='active'){await auth.signOut();throw {message:'Ese correo ya pertenece a una empresa activa. Usa «Entrar».'};}
+        if(cur.exists)await db.doc('users/'+user.uid).delete();}
+      await createCompany(user.uid,mail,comp,name);registering=false;boot(user);}
     else if(mode==='join'){const code=$('aCode').value.trim().toUpperCase(),name=$('aName').value.trim();
       if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de la empresa.'};
       registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'base'});
@@ -319,9 +335,13 @@ async function boot(u){
   unsubs.push(sesionUnica(db,u.uid,async()=>{stopAll();await auth.signOut();show('vAuth');
     $('aErr').textContent='Tu cuenta se abrió en otro dispositivo o navegador, así que se cerró la sesión aquí. Solo puede haber una sesión a la vez.';}));
   ACC=U.accountId;
-  const a=await db.doc('accounts/'+ACC).get();U.accName=a.data()?.name||'';
+  const a=await db.doc('accounts/'+ACC).get();U.accName=a.data()?.name||'';ACCD=a.data()||{};
   $('accName').textContent=U.accName;show('vApp');setTimeout(()=>map.invalidateSize(),50);
+  const T=trialInfo();EXPIRED=T.expired;document.body.classList.toggle('expired',EXPIRED);
+  startCore();
+  if(EXPIRED){tab('don');return;}
   startData();tab('live');
+  if(!T.pro&&T.left<=7)setTimeout(()=>toast(T.left<=1?'Tu prueba gratis termina hoy. Activa la versión completa en la pestaña Donativo.':`Te quedan ${T.left} días de prueba gratis.`,true,9000),1200);
 }
 
 /* ---------- Mapa ---------- */
@@ -335,10 +355,23 @@ function drawRoute(group,C,color='#12a35a'){const c=L.polyline(C,{color:'#06341d
 /* ---------- Datos en tiempo real ---------- */
 const DATA={users:[],drivers:[],routes:[],live:{},events:[],todayAsg:[]};
 const drvName=uid=>DATA.drivers.find(d=>d.id===uid)?.name||'Chofer';
-let ACCD={};const PRO=()=>(ACCD.plan||'pro')==='pro';
-function startData(){
-  unsubs.push(db.doc('accounts/'+ACC).onSnapshot(d=>{ACCD=d.data()||{};renderPlan();renderDrivers();}));
+let ACCD={},EXPIRED=false;const PRO=()=>(ACCD.plan||'pro')==='pro';
+const DAY=864e5,TRIAL_DAYS=30,GRACE_DAYS=15;
+/* Estado de la prueba gratis: 30 días desde que se creó la empresa (o la fecha que fije el super administrador) */
+function trialInfo(){const pro=PRO();const start=ACCD.createdAt?ACCD.createdAt.toDate():new Date();
+  const end=ACCD.trialEnds?ACCD.trialEnds.toDate():new Date(start.getTime()+TRIAL_DAYS*DAY);
+  const delAt=new Date(end.getTime()+GRACE_DAYS*DAY),now=Date.now();
+  return {pro,start,end,delAt,expired:!pro&&now>=end,left:Math.max(0,Math.ceil((end-now)/DAY)),delLeft:Math.max(0,Math.ceil((delAt-now)/DAY)),
+    used:Math.min(TRIAL_DAYS,Math.max(0,Math.floor((now-start)/DAY))),total:Math.max(1,Math.round((end-start)/DAY))};}
+const fd=d=>d.toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
+function startCore(){
+  unsubs.push(db.doc('accounts/'+ACC).onSnapshot(d=>{ACCD=d.data()||{};
+    if(trialInfo().expired!==EXPIRED){location.reload();return;}
+    renderPlan();renderDrivers();}));
   if(U.role==='admin')unsubs.push(col('payments').onSnapshot(s=>{renderPays(s.docs.map(d=>({id:d.id,...d.data()})));}));
+  const t=setInterval(()=>{if(!ACC)return clearInterval(t);if(trialInfo().expired!==EXPIRED)location.reload();else renderPlan();},10*60*1000);unsubs.push(()=>clearInterval(t));
+}
+function startData(){
   let firstU=true;
   unsubs.push(db.collection('users').where('accountId','==',ACC).onSnapshot(s=>{
     DATA.users=s.docs.map(d=>({id:d.id,...d.data(),st:d.data().status||(d.data().active===false?'removed':'active')})).sort((a,b)=>a.name.localeCompare(b.name));
@@ -358,7 +391,7 @@ function startData(){
 
 /* ---------- Pestañas ---------- */
 let cur='live';
-function tab(t){cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
+function tab(t){if(EXPIRED)t='don';cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
   viewL.clearLayers();map.removeLayer(editL);
   if(t==='live'){liveL.addTo(map);renderLive(true);}else map.removeLayer(liveL);
   if(t!=='routes')closeEditor();
@@ -615,11 +648,20 @@ if((AP.linkPago||'').trim()){$('payLink').hidden=false;$('payLink').onclick=()=>
 $('bankCopy').onclick=async()=>{try{await navigator.clipboard.writeText(BANK.map(x=>`${x[0]}: ${x[1]}`).join('\n'));toast('Datos copiados');}catch(_){toast('Selecciónalos y cópialos a mano');}};
 $('trialBadge').onclick=()=>tab('don');
 $('pDate').value=today();
-function renderPlan(){const pro=PRO();$('trialBadge').hidden=pro;
+function renderPlan(){const T=trialInfo(),pro=T.pro;$('trialBadge').hidden=pro;
+  if(!pro)$('trialBadge').textContent=T.expired?'Prueba terminada':`Prueba: ${T.left} día${T.left===1?'':'s'}`;
+  const tb=$('trialBar');tb.hidden=pro||T.expired;
+  if(!pro&&!T.expired){tb.className=T.left<=3?'danger':T.left<=7?'warn':'';
+    tb.innerHTML=`<b>Prueba gratis: ${T.left<=1?'termina hoy':`te quedan ${T.left} días`}</b> · vence el ${fd(T.end)}. <a href="#" id="tbGo">Activar versión completa</a><div class="bar" aria-hidden="true"><i style="width:${Math.min(100,Math.round(T.used/T.total*100))}%"></i></div>`;
+    $('tbGo').onclick=e=>{e.preventDefault();tab('don');};}
+  const msg=esc(AP.mensaje||'Haz tu depósito, transferencia o pago con tarjeta y avísanos abajo. Activaremos la versión completa al confirmarlo.');
   $('planBox').innerHTML=pro?`<p class="plan">Versión completa ✓</p><p class="note" style="margin:0">Gracias por tu apoyo. Puedes tener todos los usuarios de panel y operadores que necesites.</p>`
-    :`<p class="plan">Versión de prueba</p><p style="margin:0">Incluye <b>1 usuario de panel</b> y <b>1 operador</b>. Con un donativo se activa la versión completa, sin límite de usuarios.</p><p class="note">${esc(AP.mensaje||'Haz tu depósito, transferencia o pago con tarjeta y avísanos abajo. Activaremos la versión completa al confirmarlo.')}</p>`;
-  $('trialUsers').hidden=pro;
-  $('trialUsers').innerHTML=pro?'':'<b>Versión de prueba:</b> 1 usuario de panel y 1 operador activo. <a href="#" id="goDon">Hacer un donativo</a> para agregar más.';
+    :T.expired?`<div class="endbox"><p class="plan">Tu prueba gratis terminó el ${fd(T.end)}</p><p style="margin:0">El panel y la app de los operadores están en pausa. Para reactivarlos, haz tu aportación y avísanos aquí abajo.</p>
+      <p style="margin:8px 0 0"><b>Si la empresa no se activa antes del ${fd(T.delAt)} (${T.delLeft} día${T.delLeft===1?'':'s'}), se eliminarán la empresa, sus rutas, su historial y todas las cuentas de panel y de operadores.</b></p></div>
+      ${U.role==='admin'?`<p class="note">${msg}</p>`:'<p class="note">Solo un administrador puede avisar de la aportación. Pídeselo.</p>'}`
+    :`<p class="plan">Prueba gratis: ${T.left<=1?'último día':`${T.left} días restantes`}</p><p style="margin:0">Vence el <b>${fd(T.end)}</b>. Incluye <b>1 usuario de panel</b> y <b>1 operador</b>. Con una aportación se activa la versión completa, sin límite de usuarios ni de tiempo.</p><p class="note">${msg}</p>`;
+  $('trialUsers').hidden=pro||T.expired;
+  $('trialUsers').innerHTML=pro||T.expired?'':`<b>Prueba gratis (${T.left} día${T.left===1?'':'s'}):</b> 1 usuario de panel y 1 operador activo. <a href="#" id="goDon">Hacer una aportación</a> para agregar más.`;
   const g=document.getElementById('goDon');if(g)g.onclick=e=>{e.preventDefault();tab('don');};}
 const PST={reported:['Recibido, en revisión','pending'],verified:['Confirmado','done'],rejected:['No se pudo confirmar','off']};
 function renderPays(list){list.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));

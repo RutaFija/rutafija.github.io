@@ -32,7 +32,7 @@ td.n{text-align:right;white-space:nowrap}
 .btn:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
 .tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}
-.tag.pro{background:#cdeedb;color:#064a28}.tag.trial{background:#fff3c4;color:#5c4500}
+.tag.pro{background:#cdeedb;color:#064a28}.tag.trial{background:#fff3c4;color:#5c4500}.tag.exp{background:#fbd5d4;color:#7a1110}
 .mut{color:var(--mut);font-size:14px}
 .empty{padding:16px;color:var(--mut)}
 .login{max-width:420px;margin:40px auto;background:var(--card);border-radius:14px;padding:24px;box-shadow:0 10px 40px #0002}
@@ -60,6 +60,10 @@ input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(
     <p class="mut" id="sum"></p>
     <h2>Donativos por revisar</h2>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Monto</th><th>Fecha / folio</th><th>Quién avisó</th><th></th></tr></thead><tbody id="pend"></tbody></table></div>
+    <h2>Vencidas para eliminar</h2>
+    <p class="mut" style="margin:-4px 0 8px">Empresas en prueba que vencieron hace más de 15 días sin activarse. Al eliminar se borran la empresa, sus rutas, su historial, sus avisos de donativo y todas sus cuentas de panel y de operadores. No se puede deshacer.</p>
+    <div class="card"><table><thead><tr><th>Empresa</th><th>Venció</th><th>Usuarios</th><th></th></tr></thead><tbody id="dels"></tbody></table></div>
+    <div style="margin-top:8px"><button class="btn warn" id="delAll" hidden>Eliminar todas las vencidas</button></div>
     <h2>Empresas</h2>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Versión</th><th>Usuarios activos</th><th>Donativos confirmados</th><th></th></tr></thead><tbody id="accs"></tbody></table></div>
   </div>
@@ -76,6 +80,27 @@ const money=n=>'$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2}
 firebase.initializeApp(CONFIG.firebase);
 const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
 let ACCS={},PAYS=[],USERS=[];
+const DAY=864e5;
+function trial(a){const pro=(a.plan||'pro')==='pro';const start=a.createdAt?a.createdAt.toDate():new Date();
+  const end=a.trialEnds?a.trialEnds.toDate():new Date(start.getTime()+30*DAY),delAt=new Date(end.getTime()+15*DAY),now=Date.now();
+  return {pro,end,delAt,expired:!pro&&now>=end,toDelete:!pro&&now>=delAt,left:Math.ceil((end-now)/DAY)};}
+const fd=d=>d.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
+function estado(a){const t=trial(a);if(t.pro)return '<span class="tag pro">Completa</span>';
+  if(t.toDelete)return `<span class="tag exp">Vencida · eliminar</span><div class="mut">desde ${fd(t.delAt)}</div>`;
+  if(t.expired)return `<span class="tag exp">Vencida</span><div class="mut">se elimina el ${fd(t.delAt)}</div>`;
+  return `<span class="tag trial">Prueba · ${t.left} día${t.left===1?'':'s'}</span><div class="mut">vence ${fd(t.end)}</div>`;}
+/* Borra la empresa con todo lo que contiene */
+async function borrarEmpresa(acc){const refs=[];
+  const sub=async path=>{const q=await db.collection(path).get();q.forEach(d=>refs.push(d.ref));return q;};
+  await sub(`accounts/${acc}/routes`);
+  const asg=await sub(`accounts/${acc}/assignments`);
+  for(const d of asg.docs)await sub(`accounts/${acc}/assignments/${d.id}/points`);
+  await sub(`accounts/${acc}/live`);await sub(`accounts/${acc}/events`);await sub(`accounts/${acc}/payments`);
+  const us=await db.collection('users').where('accountId','==',acc).get();us.forEach(d=>{refs.push(d.ref);refs.push(db.doc('sessions/'+d.id));});
+  const inv=await db.collection('invites').where('accountId','==',acc).get();inv.forEach(d=>refs.push(d.ref));
+  refs.push(db.doc('accounts/'+acc));
+  for(let i=0;i<refs.length;i+=400){const b=db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
+  return refs.length;}
 
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
   try{await auth.signInWithEmailAndPassword($('m').value.trim(),$('p').value);}catch(_){$('e').textContent='Correo o contraseña incorrectos.';}};
@@ -98,23 +123,31 @@ async function load(){
 }
 function render(){
   const accs=Object.values(ACCS),pro=a=>(a.plan||'pro')==='pro';
-  $('sum').textContent=`${accs.length} empresas · ${accs.filter(pro).length} con versión completa · ${accs.filter(a=>!pro(a)).length} en prueba`;
+  $('sum').textContent=`${accs.length} empresas · ${accs.filter(pro).length} con versión completa · ${accs.filter(a=>!pro(a)&&!trial(a).expired).length} en prueba · ${accs.filter(a=>trial(a).expired).length} vencidas`;
   const pend=PAYS.filter(p=>p.status==='reported').sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   $('pend').innerHTML=pend.length?pend.map(p=>`<tr data-p="${esc(p.id)}" data-a="${esc(p.acc)}"><td><b>${esc(ACCS[p.acc]?.name||p.accountName||p.acc)}</b><div class="mut">${pro(ACCS[p.acc]||{})?'<span class="tag pro">Completa</span>':'<span class="tag trial">Prueba</span>'}</div></td><td class="n"><b>${money(p.amount)}</b></td><td>${esc(p.date)}<div class="mut">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}</div></td><td>${esc(p.byName)}<div class="mut">${esc(p.byEmail)}</div></td><td><button class="btn pri" data-x="ok">Confirmar y activar</button><button class="btn" data-x="no">No llegó</button></td></tr>`).join('')
     :'<tr><td class="empty" colspan="5">No hay donativos por revisar.</td></tr>';
   const act=id=>USERS.filter(u=>u.accountId===id&&(u.status||'active')==='active'&&u.active!==false);
   $('accs').innerHTML=accs.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(a=>{const us=act(a.id),panel=us.filter(u=>u.role!=='driver').length,drv=us.length-panel;
     const paid=PAYS.filter(p=>p.acc===a.id&&p.status==='verified').reduce((t,p)=>t+(+p.amount||0),0);
-    return `<tr data-a="${esc(a.id)}"><td><b>${esc(a.name)}</b><div class="mut">${a.createdAt?a.createdAt.toDate().toLocaleDateString('es-MX'):'—'}</div></td><td>${pro(a)?'<span class="tag pro">Completa</span>':'<span class="tag trial">Prueba</span>'}</td><td>${panel} panel · ${drv} operadores</td><td class="n">${paid?money(paid):'—'}</td><td>${pro(a)?'<button class="btn" data-x="trial">Pasar a prueba</button>':'<button class="btn pri" data-x="pro">Activar completa</button>'}</td></tr>`;}).join('');
+    return `<tr data-a="${esc(a.id)}"><td><b>${esc(a.name)}</b><div class="mut">${a.createdAt?a.createdAt.toDate().toLocaleDateString('es-MX'):'—'}</div></td><td>${estado(a)}</td><td>${panel} panel · ${drv} operadores</td><td class="n">${paid?money(paid):'—'}</td><td>${pro(a)?'<button class="btn" data-x="trial">Pasar a prueba</button>':'<button class="btn pri" data-x="pro">Activar completa</button><button class="btn" data-x="ext">+15 días de prueba</button>'}</td></tr>`;}).join('');
+  const dels=accs.filter(a=>trial(a).toDelete);
+  $('dels').innerHTML=dels.length?dels.map(a=>{const n=USERS.filter(u=>u.accountId===a.id).length;return `<tr data-a="${esc(a.id)}"><td><b>${esc(a.name)}</b></td><td>${fd(trial(a).end)}</td><td>${n}</td><td><button class="btn pri" data-x="ext">+15 días</button><button class="btn warn" data-x="del">Eliminar empresa y cuentas</button></td></tr>`;}).join(''):'<tr><td class="empty" colspan="4">No hay empresas vencidas para eliminar.</td></tr>';
+  $('delAll').hidden=dels.length<2;
 }
+$('delAll').onclick=async()=>{const b=$('delAll');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.sure;b.textContent='Eliminar todas las vencidas';},4000);return;}
+  b.disabled=true;let n=0;for(const a of Object.values(ACCS).filter(a=>trial(a).toDelete)){await borrarEmpresa(a.id);n++;}
+  b.disabled=false;delete b.dataset.sure;b.textContent='Eliminar todas las vencidas';await load();$('sum').textContent=`${n} empresas eliminadas.`;};
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-x]');if(!b)return;const tr=b.closest('tr'),acc=tr.dataset.a,x=b.dataset.x;
-  if((x==='no'||x==='trial')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
+  if((x==='no'||x==='trial'||x==='del')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
   b.disabled=true;
   try{const bt=db.batch(),accRef=db.doc('accounts/'+acc);
     if(x==='ok'){const p=PAYS.find(q=>q.id===tr.dataset.p&&q.acc===acc);bt.update(p.ref,{status:'verified',reviewedAt:ST(),reply:'Gracias, se activó la versión completa.'});bt.update(accRef,{plan:'pro',proSince:ST()});}
     if(x==='no'){const p=PAYS.find(q=>q.id===tr.dataset.p&&q.acc===acc);bt.update(p.ref,{status:'rejected',reviewedAt:ST(),reply:'No encontramos este depósito. Revisa el folio o escríbenos.'});}
     if(x==='pro')bt.update(accRef,{plan:'pro',proSince:ST()});
     if(x==='trial')bt.update(accRef,{plan:'trial'});
+    if(x==='ext'){const t=trial(ACCS[acc]);const base=Math.max(Date.now(),t.end.getTime());bt.update(accRef,{trialEnds:firebase.firestore.Timestamp.fromDate(new Date(base+15*DAY))});}
+    if(x==='del'){const n=await borrarEmpresa(acc);$('sum').textContent=`Empresa eliminada (${n} registros).`;await load();return;}
     await bt.commit();await load();
   }catch(er){b.disabled=false;$('sum').textContent='Error: '+(er.message||er);}
 });

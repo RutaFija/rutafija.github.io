@@ -218,6 +218,12 @@ async function boot(u){
   if(status==='pending'){show('sWait');$('wTitle').textContent='Solicitud enviada';$('wMsg').textContent=`Pediste entrar a ${ME.accountName||'la empresa'}. Un administrador debe aceptarte para que veas tus rutas.`;
     listUnsub=db.doc('users/'+UID).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending'){listUnsub();listUnsub=null;boot(u);}});return;}
   if(status!=='active'){show('sWait');$('wTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('wMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Habla con tu despachador.':'Un administrador quitó tu acceso. Habla con tu despachador.';return;}
+  /* Empresa en prueba vencida: la app queda en pausa hasta que se active */
+  const accSnap=await db.doc('accounts/'+ACC).get().catch(()=>null),AD=accSnap&&accSnap.exists?accSnap.data():{};
+  const trialEnd=AD.trialEnds?AD.trialEnds.toDate():new Date((AD.createdAt?AD.createdAt.toDate():new Date()).getTime()+30*864e5);
+  if((AD.plan||'pro')!=='pro'&&Date.now()>=trialEnd){show('sWait');$('wTitle').textContent='Empresa en pausa';
+    $('wMsg').textContent=`La prueba gratis de ${AD.name||ME.accountName||'tu empresa'} terminó. Pide a tu administrador que active la versión completa. La app se reactivará sola.`;
+    listUnsub=db.doc('accounts/'+ACC).onSnapshot(x=>{const d=x.data()||{};if((d.plan||'pro')==='pro'||(d.trialEnds&&d.trialEnds.toDate()>new Date())){listUnsub();listUnsub=null;boot(u);}},()=>{});return;}
   if(sessStop)sessStop();
   sessStop=sesionUnica(db,UID,async()=>{sessStop=null;
     if(NAV&&!NAV.done){unwatch();NAV.done=true;try{NAV.lock?.release();}catch(e){}}
