@@ -21,6 +21,7 @@ window.eliminarCuenta = async function (auth, db, email, pass) {
     if (x.accountId && active) await db.doc(`accounts/${x.accountId}/live/${user.uid}`).delete().catch(() => {});
     await ref.delete();
   }
+  await db.doc('sessions/' + user.uid).delete().catch(() => {});
   await user.delete();
 };
 
@@ -51,4 +52,24 @@ window.solicitarIngreso = async function (auth, db, o) {
   }
   await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
   return user;
+};
+
+/* Una sola sesión por cuenta: el último dispositivo que inicia sesión gana.
+   Las pestañas del mismo navegador comparten el mismo identificador de dispositivo. */
+window.sesionUnica = function (db, uid, onKick) {
+  let dev;
+  try { dev = localStorage.getItem('rf_dev'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('rf_dev', dev); } }
+  catch (e) { dev = window.__rfdev || (window.__rfdev = Math.random().toString(36).slice(2) + Date.now().toString(36)); }
+  const ref = db.doc('sessions/' + uid);
+  let unsub = () => {}, stopped = false;
+  ref.set({ sid: dev, at: firebase.firestore.FieldValue.serverTimestamp(), ua: (navigator.userAgent || '').slice(0, 140) })
+    .then(() => {
+      if (stopped) return;
+      unsub = ref.onSnapshot(s => {
+        if (s.metadata.hasPendingWrites) return;
+        const d = s.data();
+        if (d && d.sid && d.sid !== dev) { unsub(); onKick(d); }
+      }, () => {});
+    }).catch(() => {});
+  return () => { stopped = true; unsub(); };
 };
