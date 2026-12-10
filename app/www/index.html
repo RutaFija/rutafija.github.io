@@ -276,7 +276,7 @@ function view(p){const D=NAV;D.head=heading(D,p);MV.setMe(p,D.head);
 async function startNav(a){
   show('sNav');await Promise.race([MV.init(),new Promise(r=>setTimeout(r,8000))]);MV.map.resize();
   $('sum').hidden=true;$('perm').hidden=true;
-  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t||50,arr=R.a||5;
+  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t??10,arr=R.a||5;
   const man=JSON.parse(R.m||'[]').filter(m=>m[0]<C.length),stops=JSON.parse(R.s||'[]').filter(s=>s[0]<C.length);
   const D=NAV={a,R,C,cum,total,tol,arr,man,stops,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
     track:[],buf:[],seq:0,lastFlush:Date.now(),lastLive:0,lastP:null,lastAcc:0,t0:Date.now(),ann:new Set(),follow:true,mode:'',head:0,tgt:null,lastOffSay:0,watch:null,done:false};
@@ -314,7 +314,7 @@ function onPos(p,acc=10){
   const D=NAV;if(!D||D.done)return;const now=Date.now(),{C,cum,tol}=D;
   const lt=D.track[D.track.length-1];if(!lt||hav(lt,p)>4){D.track.push(p);D.buf.push(+p[0].toFixed(6),+p[1].toFixed(6),Math.round(now/1000));}
   D.lastP=p;D.lastAcc=acc;
-  const thr=D.off?tol*.8:tol+Math.min(acc||0,30)*.5;
+  const thr=D.off?Math.max(3,tol*.8):tol+Math.min(acc||0,30)*.5;
   let end=D.seg;while(end<C.length-1&&cum[end]-cum[D.seg]<1500)end++;
   let b=best(p,D.seg-3,end);
   if(b.d>thr&&(D.off||(D.resume&&!D.joined))){const f=best(p,D.seg,C.length-2);if(f.d<=thr)b=f;}

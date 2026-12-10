@@ -168,7 +168,7 @@ body.isbase .adm{display:none!important}
         <p class="note" id="eHint" style="margin-top:6px">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.</p>
         <button class="btn sm" id="eConv" hidden>Convertir en puntos editables</button>
         <label class="f">Nombre de la ruta<input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
-        <div class="row2"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="30">30 m</option><option value="50" selected>50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
+        <div class="row2"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="0">0 m</option><option value="5">5 m</option><option value="10" selected>10 m</option><option value="15">15 m</option><option value="20">20 m</option><option value="25">25 m</option><option value="30">30 m</option><option value="35">35 m</option><option value="40">40 m</option><option value="45">45 m</option><option value="50">50 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
         <label class="chk"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
         <ol id="ePts"></ol>
         <div class="tools">
@@ -383,7 +383,7 @@ const HINT='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). A
 $('bNew').onclick=()=>openEditor(null);
 function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
   if(r&&!E.pts.length){E.imported=dec(r.g);}
-  $('eName').value=r?.name||'';$('eTol').value=String(r?.tol||50);$('eArr').value=String(r?.arr||5);
+  $('eName').value=r?.name||'';$('eTol').value=String(r?.tol??10);$('eArr').value=String(r?.arr||5);
   $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';editL.addTo(map);
   setHint();renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
 function setHint(){$('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Para moverla o agregarle puntos, pulsa «Convertir en puntos editables».':HINT;$('eConv').hidden=!E.imported;}
@@ -490,7 +490,7 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   if(!r||!d){toast('Elige ruta y chofer.',true);return;}
   $('gGo').disabled=true;
   try{await col('assignments').add({routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
-      route:{n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol,a:r.arr||5,d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
+      route:{n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
     toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
   catch(er){toast(errMsg(er),true);}
   $('gGo').disabled=false;};
