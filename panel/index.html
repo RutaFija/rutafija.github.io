@@ -4,624 +4,218 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a6b3c">
-<title>Ruta Fija · Panel</title>
+<title>Ruta Fija · Rutas fijas para transporte de carga</title>
+<meta name="description" content="Crea rutas fijas, sigue en tiempo real a la unidad que la recorre y recibe alertas cuando se desvía. Panel de control web y app Android para operadores de transporte de carga federal, estatal y local.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE: centro de despacho, sobrio y rápido de leer
-   IDEA: señalamiento vial: placa verde con borde blanco, franja amarilla de carril
-   PICTURE: el mapa ocupa todo a la derecha; la barra lateral es el tablero de control
-   COLOUR/TYPE: verde #0a6b3c, asfalto #1c1f22, amarillo #f6c445, rojo #d3302f; Overpass
-   LAYOUT: barra lateral 420px + mapa; en celular, mapa arriba y tablero abajo */
-:root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:light-dark(#fff,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#5b646a,#a6afb5);--line:light-dark(#e2e5e7,#363c41);--field:light-dark(#f1f3f4,#2b3034)}
+/* VOICE: directa y de oficio, como un despachador que sabe de carreteras
+   IDEA: señalamiento vial mexicano: placas verdes con borde blanco, asfalto y raya amarilla
+   PICTURE: mapa ilustrado con la ruta trazada, la unidad recorriéndola y un desvío marcado en rojo
+   COLOUR/TYPE: asfalto #1c1f22, verde señal #0a6b3c, amarillo carril #f6c445, rojo alerta #d3302f; Overpass
+   LAYOUT: portada oscura con mapa grande, tres servicios, cómo funciona, planes, cierre verde */
+:root{color-scheme:light dark;--verde:#0a6b3c;--verde2:#12a35a;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--asf2:#2a2f33;--bg:light-dark(#fff,#16191b);--alt:light-dark(#f2f4f2,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#525b61,#a6afb5);--line:light-dark(#e2e5e7,#363c41)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
-body{font:16px/1.45 Overpass,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
-button,input,select,textarea{font:inherit;color:inherit}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 14px;border:0;border-radius:10px;background:var(--field);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
-.btn.pri{background:var(--verde);color:#fff}.btn.warn{background:var(--rojo);color:#fff}.btn.full{width:100%}.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
-.btn:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
-label.f{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-top:10px}
-label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.note{font-size:14px;color:var(--mut);margin:8px 0 0}
-.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800;font-size:15px}
-[hidden]{display:none!important}
-#toast{position:fixed;z-index:3000;left:50%;bottom:24px;transform:translateX(-50%);background:var(--asfalto);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;border-left:6px solid var(--amarillo)}
-#toast.on{opacity:1}#toast.alert{border-left-color:var(--rojo)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,16px)}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 9px;font-weight:900;letter-spacing:.01em}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 22px;border-radius:12px;font-weight:800;text-decoration:none;white-space:nowrap;border:2px solid transparent}
+.btn.pri{background:var(--amarillo);color:#1c1f22}.btn.sec{border-color:#fff;color:#fff}.btn.grn{background:var(--verde);color:#fff}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--amarillo);outline-offset:3px}
+h2{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:900}
+.lead{font-size:clamp(18px,2vw,21px);color:var(--mut);max-width:62ch;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 
 <style>
-.screen{min-height:100%;display:grid;place-items:center;padding:24px;background:var(--verde)}
-.acard{width:min(440px,100%);background:var(--bg);border-radius:16px;padding:26px;box-shadow:0 20px 60px #0006;border:4px solid #fff}
-.acard h1{margin:10px 0 4px;font-size:32px;line-height:1.05;font-weight:800}
-.seg{display:flex;gap:6px;margin-top:16px;background:var(--field);padding:4px;border-radius:10px}
-.seg button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;font-weight:600;cursor:pointer}
-.seg button.on{background:var(--bg);box-shadow:0 1px 4px #0002}
-.err{color:var(--rojo);font-weight:600;min-height:22px;margin-top:10px}
+nav.top{position:sticky;top:0;z-index:10;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;min-height:64px}
+nav.top .links{display:flex;gap:18px;margin-left:auto;align-items:center;flex-wrap:wrap}
+nav.top .links a{text-decoration:none;font-weight:700;color:#d8dee1}
+nav.top .links a.btn{color:#1c1f22}
+@media(max-width:760px){nav.top .links a:not(.btn){display:none}nav.top .btn{min-height:42px;padding:6px 14px}}
 </style>
-<section id="vAuth" class="screen" hidden>
-  <div class="acard">
-    <span class="plate">Ruta Fija</span>
-    <h1>Panel de control</h1>
-    <p class="note">Asigna rutas fijas a tus choferes y sigue su avance en vivo.</p>
-    <div class="seg"><button type="button" id="sgIn" class="on">Entrar</button><button type="button" id="sgUp">Empresa nueva</button><button type="button" id="sgJoin">Unirme a empresa</button></div>
-    <form id="fAuth">
-      <div id="upOnly" hidden>
-        <label class="f" id="fComp">Nombre de la empresa<input id="aComp" maxlength="60" autocomplete="organization"></label>
-        <label class="f" id="fCode">Código de la empresa<input id="aCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800" placeholder="ABC123"></label>
-        <label class="f">Tu nombre<input id="aName" maxlength="40" autocomplete="name"></label>
-        <p class="note" id="joinNote">Pide el código a un administrador de tu empresa. Tu acceso quedará pendiente hasta que te acepte.</p>
-      </div>
-      <label class="f">Correo<input id="aMail" type="email" required autocomplete="email"></label>
-      <label class="f">Contraseña<input id="aPass" type="password" required minlength="6" autocomplete="current-password"></label>
-      <div class="err" id="aErr"></div>
-      <button class="btn pri full" id="aGo">Entrar</button>
-      <button type="button" class="btn full" id="aReset" style="margin-top:8px;background:transparent">Olvidé mi contraseña</button>
-      <p class="note" style="text-align:center"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="eliminar-cuenta.html" target="_blank" rel="noopener">Eliminar una cuenta</a></p>
-    </form>
-  </div>
-</section>
+<nav class="top" aria-label="Principal"><div class="wrap">
+  <a href="#" class="plate" style="text-decoration:none;font-size:18px">Ruta Fija</a>
+  <div class="links"><a href="#servicios">Servicios</a><a href="#como">Cómo funciona</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a class="btn pri" href="panel.html">Entrar al panel</a></div>
+</div></nav>
 
-<section id="vPend" class="screen" hidden>
-  <div class="acard">
-    <span class="plate">Ruta Fija</span>
-    <h1 id="pTitle">Solicitud enviada</h1>
-    <p id="pMsg"></p>
-    <p class="note">Esta pantalla se actualiza sola en cuanto un administrador responda.</p>
-    <button class="btn full" id="pOut" style="margin-top:14px">Salir</button>
+<style>
+.hero{background:var(--asfalto);color:#fff;padding:clamp(36px,6vw,80px) 0 clamp(40px,6vw,84px);position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(38px,6vw,64px);line-height:1.02;margin:16px 0 14px;font-weight:900;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--amarillo)}
+.hero p{font-size:clamp(18px,2vw,21px);color:#c9d0d4;margin:0 0 26px;max-width:40ch}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px}
+.hero small{display:block;margin-top:14px;color:#9aa3a8;font-size:15px}
+.mapcard{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px #000a;border:3px solid #fff;outline:3px solid var(--verde)}
+.mapcard svg{display:block;width:100%;height:auto}
+.chip{position:absolute;padding:8px 14px;border-radius:10px;font-weight:800;font-size:15px;box-shadow:0 8px 20px #0006;white-space:nowrap}
+.chip.g{left:4%;top:5%;background:var(--verde);color:#fff;border:2px solid #fff}
+.chip.r{right:4%;bottom:7%;background:var(--rojo);color:#fff;border:2px solid #fff}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.chip{font-size:13px;padding:6px 10px}}
+@keyframes drive{from{offset-distance:0%}to{offset-distance:100%}}
+.truck{offset-path:path("M70 300 L70 220 L190 220 L190 130 L330 130 L330 70 L470 70");offset-rotate:auto;animation:drive 9s linear infinite}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="plate">Transporte de carga federal, estatal y local</span>
+      <h1>Tus unidades van <em>por la ruta que tú decides</em>. Y lo ves en vivo.</h1>
+      <p>Diseña la ruta, asígnala al operador y sigue su avance en tiempo real. Si se desvía, el operador recibe una alerta al instante y tú también.</p>
+      <div class="ctas"><a class="btn pri" href="panel.html#empresa-nueva">Probar gratis</a><a class="btn sec" href="#como">Ver cómo funciona</a></div>
+      <small>Sin tarjeta. La versión de prueba incluye 1 usuario de panel y 1 operador.</small>
+    </div>
+    <div class="mapcard" role="img" aria-label="Mapa ilustrado: una ruta verde con la unidad avanzando y un desvío marcado en rojo">
+      <svg viewBox="0 0 540 380" xmlns="http://www.w3.org/2000/svg">
+        <rect width="540" height="380" fill="#e7ece6"/>
+        <g fill="#d3dcd2"><rect x="20" y="20" width="120" height="80" rx="6"/><rect x="220" y="160" width="80" height="120" rx="6"/><rect x="370" y="110" width="150" height="90" rx="6"/><rect x="100" y="250" width="70" height="110" rx="6"/><rect x="390" y="240" width="130" height="120" rx="6"/></g>
+        <rect x="350" y="0" width="190" height="40" fill="#bfe0c9"/><rect x="0" y="330" width="60" height="50" fill="#bfe0c9"/>
+        <g stroke="#fff" stroke-linecap="round" fill="none"><path d="M0 220H540M0 130H540M70 0V380M190 0V380M330 0V380M470 0V380M0 70H540M0 300H540" stroke-width="16"/></g>
+        <path d="M0 220H540" stroke="#f6c445" stroke-width="3" stroke-dasharray="14 12"/>
+        <path d="M70 300 L70 220 L190 220 L190 130 L330 130 L330 70 L470 70" fill="none" stroke="#06341d" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M70 300 L70 220 L190 220" fill="none" stroke="#8a949b" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M190 220 L190 130 L330 130 L330 70 L470 70" fill="none" stroke="#12a35a" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M330 130 L330 210 L410 210" fill="none" stroke="#d3302f" stroke-width="6" stroke-dasharray="10 9" stroke-linecap="round"/>
+        <circle cx="410" cy="210" r="11" fill="#d3302f" stroke="#fff" stroke-width="4"/>
+        <circle cx="70" cy="300" r="13" fill="#0a6b3c" stroke="#fff" stroke-width="4"/>
+        <circle cx="330" cy="130" r="10" fill="#f6c445" stroke="#1c1f22" stroke-width="4"/>
+        <g transform="translate(470 70)"><circle r="15" fill="#d3302f" stroke="#fff" stroke-width="4"/><path d="M-4 -6h9l-3 4 3 4h-9z" fill="#fff"/></g>
+        <g class="truck"><g transform="rotate(90)"><path d="M0 -15 13 15 0 8 -13 15z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>
+      </svg>
+      <span class="chip g">↑ En 300 m gira a la derecha</span>
+      <span class="chip r">Fuera de ruta · 80 m</span>
+    </div>
   </div>
-</section>
+</header>
 
-<section id="vOnb" class="screen" hidden>
-  <div class="acard">
-    <span class="plate">Ruta Fija</span>
-    <h1>Crea tu empresa</h1>
-    <p class="note">Tu usuario aún no pertenece a ninguna empresa.</p>
-    <label class="f">Nombre de la empresa<input id="oComp" maxlength="60"></label>
-    <label class="f">Tu nombre<input id="oName" maxlength="40"></label>
-    <div class="err" id="oErr"></div>
-    <button class="btn pri full" id="oGo">Crear empresa</button>
-    <button class="btn full" id="oOut" style="margin-top:8px">Salir</button>
+<style>
+.band{padding:clamp(52px,7vw,96px) 0}
+.alt{background:var(--alt)}
+.svc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:34px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.alt .card{box-shadow:0 2px 10px #0000000d}
+.card h3{font-size:23px;line-height:1.15;margin:0;font-weight:900}
+.card p{margin:0;color:var(--mut)}
+.card ul{margin:4px 0 0;padding-left:20px;color:var(--mut)}.card li{margin:3px 0}
+.ico{width:100%;height:120px;border-radius:12px;background:var(--asfalto);display:block}
+@media(max-width:900px){.svc{grid-template-columns:1fr}}
+</style>
+<section class="band" id="servicios">
+  <div class="wrap">
+    <h2>Tres cosas que tu operación necesita</h2>
+    <p class="lead">Pensado para transportistas que necesitan que cada unidad siga exactamente el camino acordado: por seguridad, por costos de casetas y combustible, o por compromiso con el cliente.</p>
+    <div class="svc">
+      <article class="card">
+        <svg class="ico" viewBox="0 0 300 120" aria-hidden="true"><rect width="300" height="120" fill="#1c1f22"/><path d="M30 95 C80 95 70 30 130 40 S200 95 270 30" fill="none" stroke="#12a35a" stroke-width="9" stroke-linecap="round"/><circle cx="30" cy="95" r="9" fill="#0a6b3c" stroke="#fff" stroke-width="3"/><circle cx="130" cy="40" r="8" fill="#f6c445" stroke="#fff" stroke-width="3"/><circle cx="200" cy="80" r="8" fill="#fff" stroke="#3b4247" stroke-width="3"/><circle cx="270" cy="30" r="9" fill="#d3302f" stroke="#fff" stroke-width="3"/></svg>
+        <h3>Creación de rutas</h3>
+        <p>Traza la ruta en el mapa y define por dónde debe pasar la unidad.</p>
+        <ul><li>Busca por dirección, lugar o coordenadas</li><li>Arrastra la línea para forzar calles o carreteras</li><li>Marca paradas de carga y descarga</li><li>Importa rutas en GPX o KML</li></ul>
+      </article>
+      <article class="card">
+        <svg class="ico" viewBox="0 0 300 120" aria-hidden="true"><rect width="300" height="120" fill="#1c1f22"/><g stroke="#2a2f33" stroke-width="10"><path d="M0 60H300M100 0V120M210 0V120"/></g><circle cx="150" cy="60" r="40" fill="#1a73e8" opacity=".18"/><circle cx="150" cy="60" r="24" fill="#1a73e8" opacity=".3"/><path d="M150 44 162 72 150 66 138 72z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><rect x="178" y="18" width="112" height="26" rx="13" fill="#12a35a"/><text x="234" y="36" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="800" font-size="14" fill="#fff">En ruta · 62%</text></svg>
+        <h3>Seguimiento en tiempo real</h3>
+        <p>Ve en el mapa dónde va cada unidad, su avance y la hora estimada de llegada.</p>
+        <ul><li>Ubicación actualizada cada 15 segundos</li><li>Funciona con la pantalla del teléfono apagada</li><li>Historial: ruta planeada contra recorrido real</li><li>Reportes exportables a Excel</li></ul>
+      </article>
+      <article class="card">
+        <svg class="ico" viewBox="0 0 300 120" aria-hidden="true"><rect width="300" height="120" fill="#1c1f22"/><path d="M20 90H140L200 30H290" fill="none" stroke="#12a35a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M140 90 L200 105" fill="none" stroke="#d3302f" stroke-width="5" stroke-dasharray="8 7" stroke-linecap="round"/><circle cx="200" cy="105" r="8" fill="#d3302f" stroke="#fff" stroke-width="3"/><rect x="186" y="14" width="100" height="28" rx="8" fill="#d3302f" stroke="#fff" stroke-width="2"/><text x="236" y="33" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="800" font-size="14" fill="#fff">¡Desvío!</text></svg>
+        <h3>Alertas de desvío</h3>
+        <p>Si la unidad sale del trazo, el operador recibe aviso con voz y vibración, y tú lo ves en el panel.</p>
+        <ul><li>Tolerancia ajustable por ruta, de 0 a 50 m</li><li>Línea roja que le indica cómo regresar</li><li>Nunca le propone un camino alterno</li><li>Registro de cada desvío y de los tramos saltados</li></ul>
+      </article>
+    </div>
   </div>
 </section>
 
 <style>
-#vApp{position:fixed;inset:0;display:grid;grid-template-columns:420px minmax(0,1fr)}
-#side{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg);overflow:hidden}
-.top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:4px solid var(--amarillo);background:var(--asfalto);color:#fff}
-.top b{flex:1;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top .btn{background:#30363a;color:#fff}
-.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
-.tabs button{flex:1 0 auto;border:0;background:transparent;padding:12px 12px 10px;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}
-.tabs button.on{color:var(--verde);border-bottom-color:var(--verde)}
-.tp{flex:1;overflow:auto;padding:14px 16px 24px}
-.tp h3{font-size:15px;margin:18px 0 6px;color:var(--mut)}
-.mapwrap{position:relative}
-#map{position:absolute;inset:0}
-.list{list-style:none;margin:0;padding:0}
-.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
-.item .grow{flex:1}
-.item .t{font-weight:700}
-.item .s{font-size:14px;color:var(--mut)}
-.item.click{cursor:pointer}.item.click:hover{background:var(--field)}
-.item.sel{background:var(--field);box-shadow:inset 4px 0 var(--verde)}
-.dot{flex:none;width:14px;height:14px;border-radius:50%;margin-top:5px;background:#8a949b;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
-.dot.ok{background:#12a35a}.dot.off{background:var(--rojo)}.dot.wait{background:var(--amarillo)}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--field);white-space:nowrap}
-.tag.pending{background:#fff3c4;color:#5c4500}.tag.active{background:#cdeedb;color:#064a28}.tag.done{background:#e2e5e7;color:#2d3337}.tag.off{background:#fbd5d4;color:#7a1110}
-.empty{color:var(--mut);font-size:14px;padding:14px 0}
-.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--rojo);color:#fff;font-size:12px;line-height:20px}
-body.isbase .adm{display:none!important}
-.role{padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:14px}
-.srch{display:flex;gap:6px;margin-top:2px}.srch input{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
-#sRes .item{padding:8px 0}#sRes .t{font-size:14px;line-height:1.3}#sRes .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-#ePts .mv{width:28px;height:32px;border:0;border-radius:6px;background:var(--field);cursor:pointer;color:var(--mut);padding:0}
-.top .trial{background:var(--amarillo);color:#1c1f22}
-.bank{width:100%;border-collapse:collapse;font-size:15px}.bank th{text-align:left;color:var(--mut);font-weight:600;padding:6px 10px 6px 0;width:38%;vertical-align:top;border-bottom:1px solid var(--line)}.bank td{padding:6px 0;border-bottom:1px solid var(--line);font-weight:700;overflow-wrap:anywhere}
-.plan{font-size:20px;font-weight:800;margin:0 0 4px}
-.code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
-.kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
-.kpi.off b{color:var(--rojo)}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.chk{display:flex;gap:8px;align-items:center;margin-top:12px}.chk input{width:20px;height:20px;accent-color:var(--verde)}
-#ePts{list-style:none;padding:0;margin:12px 0 0;border-top:1px solid var(--line)}
-#ePts li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
-#ePts .lab{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:15px}
-#ePts .mini{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
-#ePts .x{width:32px;height:32px;border:0;border-radius:8px;background:transparent;font-size:20px;cursor:pointer;color:var(--mut)}
-.pin span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:3px solid #fff;font:800 13px Overpass,sans-serif;color:#fff;background:#3b4247;box-shadow:0 2px 6px #0006}
-.pin.start span{background:var(--verde)}.pin.end span{background:var(--rojo)}.pin.stop span{background:var(--amarillo);color:#1c1f22}
-.drv span{display:block;width:max-content;transform:translate(-50%,-50%);padding:3px 9px;border-radius:99px;background:#12a35a;color:#fff;font:800 13px Overpass,sans-serif;border:2px solid #fff;box-shadow:0 2px 8px #0006;white-space:nowrap}
-.drv.off span{background:var(--rojo)}.drv.wait span{background:#b38a00}.drv.stale span{background:#6b747a}
-.detail{margin-top:12px;padding:12px;border-radius:12px;background:var(--field)}
-.detail table{width:100%;border-collapse:collapse;font-size:14px}
-.detail th{text-align:left;color:var(--mut);font-weight:600;padding:5px 8px 5px 0;width:45%;vertical-align:top}
-.detail td{padding:5px 0}
-@media(max-width:820px){#vApp{grid-template-columns:1fr;grid-template-rows:42vh minmax(0,1fr)}.mapwrap{grid-row:1}#side{grid-row:2;border-right:0}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:34px;counter-reset:s}
+.step{position:relative;padding:20px 18px 18px;border-radius:14px;background:var(--bg);border-top:6px solid var(--verde)}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--asfalto);color:var(--amarillo);font-weight:900;font-size:20px;margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:20px;line-height:1.2}
+.step p{margin:0;color:var(--mut);font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:22px}
+.box{border-radius:16px;padding:22px;background:var(--asfalto);color:#fff}
+.box h3{margin:0 0 6px;font-size:22px}.box p{margin:0 0 14px;color:#c9d0d4}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:520px){.steps{grid-template-columns:1fr}}
 </style>
-<div id="vApp" hidden>
-  <aside id="side">
-    <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm trial" id="trialBadge" hidden>Versión de prueba</button><button class="btn sm" id="bOut">Salir</button></div>
-    <nav class="tabs" id="tabs">
-      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Historial</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Donativo</button>
-    </nav>
-
-    <div class="tp" id="t-live">
-      <div class="kpis"><div class="kpi"><b id="kOn">0</b><span>en ruta</span></div><div class="kpi off"><b id="kOff">0</b><span>fuera de ruta</span></div><div class="kpi"><b id="kDone">0</b><span>terminadas hoy</span></div></div>
-      <h3>Choferes</h3><ul class="list" id="liveList"></ul>
-      <h3>Alertas recientes</h3><ul class="list" id="evList"></ul>
+<section class="band alt" id="como">
+  <div class="wrap">
+    <h2>Cómo funciona</h2>
+    <p class="lead">Un panel web para la oficina y una app Android para el operador. Sin instalar servidores ni equipo especial.</p>
+    <div class="steps">
+      <div class="step"><h3>Crea tu empresa</h3><p>Regístrate en el panel. Recibes un código para que tu equipo y tus operadores se unan.</p></div>
+      <div class="step"><h3>Diseña la ruta</h3><p>Marca origen, destino, puntos de paso y paradas. Elige cuánto desvío se tolera.</p></div>
+      <div class="step"><h3>Asígnala</h3><p>Elige operador y fecha. La ruta aparece en su app al momento.</p></div>
+      <div class="step"><h3>Sigue y revisa</h3><p>Velo en vivo, recibe alertas de desvío y consulta el reporte al terminar.</p></div>
     </div>
-
-    <div class="tp" id="t-routes" hidden>
-      <div id="rBrowse">
-        <button class="btn pri full" id="bNew">Nueva ruta</button>
-        <ul class="list" id="rList" style="margin-top:8px"></ul>
-      </div>
-      <div id="editor" hidden>
-        <form id="sForm" class="srch"><input id="sQ" placeholder="Buscar dirección, lugar o coordenadas" aria-label="Buscar dirección, lugar o coordenadas" autocomplete="off"><button class="btn sm pri" id="sGo">Buscar</button></form>
-        <ul class="list" id="sRes"></ul>
-        <p class="note" id="eHint" style="margin-top:6px">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.</p>
-        <button class="btn sm" id="eConv" hidden>Convertir en puntos editables</button>
-        <label class="f">Nombre de la ruta<input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
-        <div class="row2"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="0">0 m</option><option value="5">5 m</option><option value="10" selected>10 m</option><option value="15">15 m</option><option value="20">20 m</option><option value="25">25 m</option><option value="30">30 m</option><option value="35">35 m</option><option value="40">40 m</option><option value="45">45 m</option><option value="50">50 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
-        <label class="chk"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
-        <ol id="ePts"></ol>
-        <div class="tools">
-          <button class="btn sm" id="eUndo">Deshacer</button><button class="btn sm" id="eClear">Limpiar</button>
-          <label class="btn sm file">Importar GPX / KML<input type="file" id="eImp" accept=".gpx,.kml,.geojson,.json"></label>
-        </div>
-        <p id="eStats" style="min-height:24px"></p>
-        <div class="tools"><button class="btn pri" id="eSave" disabled>Guardar ruta</button><button class="btn" id="eCancel">Cancelar</button></div>
-      </div>
+    <div class="two">
+      <div class="box"><h3>Panel de control</h3><p>Rutas, asignaciones, mapa en vivo, historial y usuarios con perfiles Administrador y Base.</p><a class="btn pri" href="panel.html">Entrar al panel</a> <a class="btn sec" href="manual-panel.html" style="margin-top:8px">Manual del panel</a></div>
+      <div class="box"><h3>App del operador</h3><p>Navegación con voz, mapa que gira hacia donde avanzas, alertas de desvío y reporte automático al llegar.</p><a class="btn pri" href="instalar.html">Descargar app (Android)</a> <a class="btn sec" href="manual-operador.html" style="margin-top:8px">Manual del operador</a></div>
     </div>
+  </div>
+</section>
 
-    <div class="tp" id="t-asg" hidden>
-      <label class="f">Ruta<select id="gRoute"></select></label>
-      <label class="f">Chofer<select id="gDrv"></select></label>
-      <div class="row2"><label class="f">Fecha<input type="date" id="gDate"></label><label class="f">Nota para el chofer<input id="gNote" maxlength="120" placeholder="Opcional"></label></div>
-      <button class="btn pri full" id="gGo" style="margin-top:12px">Asignar ruta</button>
-      <h3>Asignaciones del día <input type="date" id="gDay" style="margin-left:6px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--field)"></h3>
-      <ul class="list" id="gList"></ul>
+<style>
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:34px;max-width:900px}
+.plan{border:2px solid var(--line);border-radius:18px;padding:26px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.plan.pro{border-color:var(--verde);box-shadow:0 0 0 4px #0a6b3c22}
+.plan h3{margin:0;font-size:26px;font-weight:900}
+.plan .tag{align-self:flex-start;font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--amarillo);color:#1c1f22}
+.plan ul{margin:0;padding-left:0;list-style:none}.plan li{padding:6px 0 6px 28px;position:relative;border-bottom:1px solid var(--line)}
+.plan li::before{content:"✓";position:absolute;left:4px;color:var(--verde2);font-weight:900}
+.plan .btn{margin-top:auto;align-self:flex-start}
+@media(max-width:760px){.plans{grid-template-columns:1fr}}
+</style>
+<section class="band" id="planes">
+  <div class="wrap">
+    <h2>Empieza gratis</h2>
+    <p class="lead">Prueba todo con una unidad. Cuando quieras sumar más usuarios, activa la versión completa con una aportación.</p>
+    <div class="plans">
+      <div class="plan"><span class="tag">Gratis</span><h3>Versión de prueba</h3>
+        <ul><li>1 usuario de panel</li><li>1 operador activo</li><li>Rutas, alertas e historial ilimitados</li><li>Todas las funciones del panel y la app</li></ul>
+        <a class="btn grn" href="panel.html#empresa-nueva">Crear mi empresa</a></div>
+      <div class="plan pro"><span class="tag">Sin límite de usuarios</span><h3>Versión completa</h3>
+        <ul><li>Usuarios de panel ilimitados (Administrador y Base)</li><li>Operadores ilimitados</li><li>Se activa desde la pestaña «Donativo» del panel</li><li>Pago por transferencia, depósito o tarjeta</li></ul>
+        <a class="btn grn" href="#contacto">Pedir información</a></div>
     </div>
+  </div>
+</section>
 
-    <div class="tp" id="t-hist" hidden>
-      <div class="row2"><label class="f">Desde<input type="date" id="hFrom"></label><label class="f">Hasta<input type="date" id="hTo"></label></div>
-      <label class="f">Chofer<select id="hDrv"><option value="">Todos</option></select></label>
-      <div class="tools"><button class="btn pri" id="hGo">Buscar</button><button class="btn" id="hCsv" disabled>Exportar CSV</button></div>
-      <div id="hDetail"></div>
-      <ul class="list" id="hList" style="margin-top:8px"></ul>
-    </div>
+<style>
+.cta{background:var(--verde);color:#fff;padding:clamp(48px,6vw,80px) 0}
+.cta .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+.cta h2{color:#fff}
+.cta p{margin:0;color:#d7efe0;font-size:19px}
+.cta .contact{background:#fff;color:#16191b;border-radius:16px;padding:22px;border:4px solid #fff;outline:3px solid #06341d}
+.cta .contact b{font-size:20px;overflow-wrap:anywhere}
+.cta .contact .blank{background:#fff3c4;color:#5c4500;padding:0 6px;border-radius:4px}
+@media(max-width:820px){.cta .wrap{grid-template-columns:1fr}}
+footer{background:var(--asfalto);color:#9aa3a8;padding:28px 0;font-size:15px;border-top:4px solid var(--amarillo)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+footer a{color:#d8dee1}
+</style>
+<section class="cta" id="contacto">
+  <div class="wrap">
+    <div><h2>¿Tus unidades deben seguir una ruta exacta?</h2><p>Diseñamos aplicaciones específicas para transporte de carga federal, estatal y local. Escríbenos para una demostración o una adaptación a tu operación.</p></div>
+    <div class="contact"><div style="color:#525b61;font-weight:700">Contacto</div><b id="mail" class="blank">[Correo de contacto]</b><p style="color:#525b61;margin:8px 0 0;font-size:16px" id="who"></p></div>
+  </div>
+</section>
+<footer><div class="wrap"><span class="plate">Ruta Fija</span><a href="panel.html">Panel de control</a><a href="instalar.html">App del operador</a><a href="manual-panel.html">Manual del panel</a><a href="manual-operador.html">Manual del operador</a><a href="privacidad.html">Privacidad</a><a href="eliminar-cuenta.html">Eliminar cuenta</a></div></footer>
 
-    <div class="tp" id="t-don" hidden>
-      <div id="planBox" class="detail" style="margin-top:0"></div>
-      <h3>Datos para depósito o transferencia</h3>
-      <table class="bank"><tbody id="bank"></tbody></table>
-      <div class="tools"><button class="btn sm" id="bankCopy">Copiar datos</button><a class="btn sm pri" id="payLink" target="_blank" rel="noopener" hidden>Donar con tarjeta</a></div>
-      <div class="adm">
-        <h3>Ya hice mi donativo</h3>
-        <form id="payForm">
-          <div class="row2"><label class="f">Monto (MXN)<input id="pAmt" type="number" min="1" step="0.01" inputmode="decimal" required></label><label class="f">Fecha<input id="pDate" type="date" required></label></div>
-          <label class="f">Folio, referencia o número de operación<input id="pRef" maxlength="60" required></label>
-          <label class="f">Nota (opcional)<input id="pNote" maxlength="140"></label>
-          <button class="btn pri full" id="pGo" style="margin-top:12px">Avisar de mi donativo</button>
-        </form>
-        <ul class="list" id="payList" style="margin-top:8px"></ul>
-      </div>
-    </div>
-
-    <div class="tp" id="t-drv" hidden>
-      <div class="detail" id="trialUsers" hidden style="margin-top:0"></div>
-      <div id="reqBox" hidden><h3 style="margin-top:0;color:var(--rojo)">Solicitudes pendientes</h3><ul class="list" id="uPend"></ul></div>
-      <h3>Panel: administradores y base</h3><ul class="list" id="uStaff"></ul>
-      <h3>Operadores</h3><ul class="list" id="uDrv"></ul>
-      <details id="uOldBox" hidden><summary class="note" style="cursor:pointer;margin-top:16px">Quitados y rechazados</summary><ul class="list" id="uOld"></ul></details>
-      <h3>Código de la empresa</h3>
-      <div class="code" id="dCode">—</div>
-      <div class="tools"><button class="btn sm" id="dCopy">Copiar</button><button class="btn sm adm" id="dNew">Generar código nuevo</button></div>
-      <p class="note">Con este código se unen <b>operadores</b> (en la app: <b id="dInst"></b>) y <b>usuarios del panel</b> (en esta página, «Unirme a empresa»). Nadie entra hasta que un administrador lo acepte.</p>
-      <h3>Mi cuenta</h3>
-      <div id="meBox"><button class="btn sm" id="delOpen">Eliminar mi cuenta</button> <a class="note" href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
-        <div id="delBox" class="detail" hidden><p style="margin-top:0">Se borran tu acceso, tu nombre y tu correo. <b>No se puede deshacer.</b> Si eres el único administrador, primero nombra a otro.</p>
-          <label class="f">Escribe tu contraseña para confirmar<input id="delPass" type="password" autocomplete="current-password"></label>
-          <div class="tools"><button class="btn warn" id="delGo">Eliminar definitivamente</button><button class="btn" id="delNo">Cancelar</button></div></div></div>
-      <p class="note" id="baseNote" hidden>Tu perfil es <b>Base</b>: puedes ver a los usuarios, pero solo un administrador puede aceptar, negar o quitar.</p>
-    </div>
-  </aside>
-  <div class="mapwrap"><div id="map"></div></div>
-</div>
-<div id="toast" role="status" aria-live="polite"></div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="geo.js"></script>
-<script src="cuenta.js"></script>
 <script>
 {
-const {hav,cumul,simplify,enc,dec,nearestIdx,fromSteps,geoTurns,mText,fmtDist,parseTrack,gpx}=RF;
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(t,alert=false,ms=4000){const el=$('toast');el.textContent=t;el.className=alert?'on alert':'on';clearTimeout(toast.h);toast.h=setTimeout(()=>el.className='',ms);}
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
-const today=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const hm=t=>t?t.toDate().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—';
-const ago=t=>{if(!t)return 'sin datos';const s=(Date.now()-t.toDate())/1000;return s<60?'hace segundos':s<3600?`hace ${Math.round(s/60)} min`:`hace ${Math.round(s/3600)} h`;};
-const slug=s=>(s||'ruta').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'ruta';
-const ERR={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Correo o contraseña incorrectos.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Usa «Entrar».','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-email':'El correo no es válido.','permission-denied':'Sin permiso. Revisa que publicaste las reglas de Firestore.'};
-const errMsg=e=>ERR[e?.code]||e?.message||'Ocurrió un error.';
-
-if(!window.CONFIG||String(CONFIG.firebase.apiKey).startsWith('PEGA')){document.body.innerHTML='<div style="padding:40px;font:18px Overpass,sans-serif;max-width:640px">Falta configurar <b>comun/config.js</b> con los datos de tu proyecto de Firebase. Sigue el paso 3 de la guía.</div>';throw new Error('config');}
-firebase.initializeApp(CONFIG.firebase);
-const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
-let U=null,ACC=null,registering=false,unsubs=[];
-const stopAll=()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];};
-const col=p=>db.collection(`accounts/${ACC}/${p}`);
-const show=v=>['vAuth','vOnb','vPend','vApp'].forEach(id=>$(id).hidden=id!==v);
-
-/* ---------- Acceso ---------- */
-let mode='in';
-function setMode(m){mode=m;$('sgIn').classList.toggle('on',m==='in');$('sgUp').classList.toggle('on',m==='up');$('sgJoin').classList.toggle('on',m==='join');$('upOnly').hidden=m==='in';$('fComp').hidden=m!=='up';$('fCode').hidden=$('joinNote').hidden=m!=='join';$('aGo').textContent=m==='in'?'Entrar':m==='up'?'Crear empresa':'Enviar solicitud';$('aPass').autocomplete=m==='in'?'current-password':'new-password';$('aErr').textContent='';}
-$('sgIn').onclick=()=>setMode('in');$('sgUp').onclick=()=>setMode('up');$('sgJoin').onclick=()=>setMode('join');
-async function createCompany(uid,email,comp,name){
-  const accRef=db.collection('accounts').doc();const b=db.batch();
-  b.set(accRef,{name:comp,ownerUid:uid,createdAt:ST(),plan:'trial',driverSlot:''});
-  b.set(db.doc('users/'+uid),{accountId:accRef.id,accountName:comp,role:'admin',status:'active',name,email,createdAt:ST()});
-  await b.commit();
-  await newInvite(accRef.id,comp);
-}
-async function newInvite(acc,accName){
-  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';const r=crypto.getRandomValues(new Uint8Array(6));r.forEach(x=>code+=A[x%A.length]);
-  const old=await db.collection('invites').where('accountId','==',acc).get();
-  const b=db.batch();old.forEach(d=>b.delete(d.ref));b.set(db.doc('invites/'+code),{accountId:acc,accountName:accName,createdAt:ST()});await b.commit();return code;
-}
-$('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo').disabled=true;
-  const mail=$('aMail').value.trim(),pass=$('aPass').value;
-  try{
-    if(mode==='in')await auth.signInWithEmailAndPassword(mail,pass);
-    else if(mode==='up'){const comp=$('aComp').value.trim(),name=$('aName').value.trim();if(!comp||!name)throw {message:'Escribe el nombre de la empresa y el tuyo.'};
-      registering=true;const c=await auth.createUserWithEmailAndPassword(mail,pass);await createCompany(c.user.uid,mail,comp,name);registering=false;boot(c.user);}
-    else if(mode==='join'){const code=$('aCode').value.trim().toUpperCase(),name=$('aName').value.trim();
-      if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de la empresa.'};
-      registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'base'});
-      registering=false;boot(user);}
-  }catch(er){registering=false;$('aErr').textContent=errMsg(er);}
-  $('aGo').disabled=false;};
-$('aReset').onclick=async()=>{const m=$('aMail').value.trim();if(!m){$('aErr').textContent='Escribe tu correo primero.';return;}try{await auth.sendPasswordResetEmail(m);toast('Te enviamos un correo para cambiar tu contraseña.');}catch(er){$('aErr').textContent=errMsg(er);}};
-$('oGo').onclick=async()=>{const comp=$('oComp').value.trim(),name=$('oName').value.trim();if(!comp||!name){$('oErr').textContent='Escribe ambos nombres.';return;}
-  try{await createCompany(auth.currentUser.uid,auth.currentUser.email,comp,name);boot(auth.currentUser);}catch(er){$('oErr').textContent=errMsg(er);}};
-$('oOut').onclick=$('bOut').onclick=$('pOut').onclick=()=>auth.signOut();
-auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
-
-async function boot(u){
-  stopAll();
-  if(!u){show('vAuth');return;}
-  let d;try{d=await db.doc('users/'+u.uid).get();}catch(er){show('vAuth');$('aErr').textContent=errMsg(er);return;}
-  if(!d.exists){show('vOnb');return;}
-  U={uid:u.uid,...d.data()};
-  const status=U.status||(U.active===false?'removed':'active');
-  if(U.role==='driver'){await auth.signOut();show('vAuth');$('aErr').textContent='Esta es una cuenta de operador. Úsala en la app del celular.';return;}
-  if(status!=='active'){
-    if(status==='pending'){show('vPend');$('pTitle').textContent='Solicitud enviada';$('pMsg').innerHTML=`Pediste acceso a <b>${esc(U.accountName||'la empresa')}</b>. Un administrador debe aceptarte.`;
-      unsubs.push(db.doc('users/'+u.uid).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending')boot(u);}));return;}
-    show('vPend');$('pTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('pMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Si crees que es un error, habla con él.':'Un administrador quitó tu acceso a esta empresa.';return;}
-  document.body.classList.toggle('isbase',U.role!=='admin');
-  ACC=U.accountId;
-  const a=await db.doc('accounts/'+ACC).get();U.accName=a.data()?.name||'';
-  $('accName').textContent=U.accName;show('vApp');setTimeout(()=>map.invalidateSize(),50);
-  startData();tab('live');
-}
-
-/* ---------- Mapa ---------- */
-const map=L.map('map',{zoomControl:false}).setView([19.4326,-99.1332],12);
-L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:CONFIG.tilesAttribution}).addTo(map);
-L.control.zoom({position:'topright'}).addTo(map);
-const liveL=L.layerGroup(),viewL=L.layerGroup().addTo(map),editL=L.layerGroup();
-function drawRoute(group,C,color='#12a35a'){const c=L.polyline(C,{color:'#06341d',weight:10,opacity:.85}).addTo(group);L.polyline(C,{color,weight:5}).addTo(group);
-  if(C.length){L.circleMarker(C[0],{radius:7,color:'#fff',weight:3,fillColor:'#0a6b3c',fillOpacity:1}).addTo(group);L.circleMarker(C[C.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#d3302f',fillOpacity:1}).addTo(group);}return c;}
-
-/* ---------- Datos en tiempo real ---------- */
-const DATA={users:[],drivers:[],routes:[],live:{},events:[],todayAsg:[]};
-const drvName=uid=>DATA.drivers.find(d=>d.id===uid)?.name||'Chofer';
-let ACCD={};const PRO=()=>(ACCD.plan||'pro')==='pro';
-function startData(){
-  unsubs.push(db.doc('accounts/'+ACC).onSnapshot(d=>{ACCD=d.data()||{};renderPlan();renderDrivers();}));
-  if(U.role==='admin')unsubs.push(col('payments').onSnapshot(s=>{renderPays(s.docs.map(d=>({id:d.id,...d.data()})));}));
-  let firstU=true;
-  unsubs.push(db.collection('users').where('accountId','==',ACC).onSnapshot(s=>{
-    DATA.users=s.docs.map(d=>({id:d.id,...d.data(),st:d.data().status||(d.data().active===false?'removed':'active')})).sort((a,b)=>a.name.localeCompare(b.name));
-    DATA.drivers=DATA.users.filter(d=>d.role==='driver'&&d.st==='active');
-    if(!firstU&&U.role==='admin')s.docChanges().forEach(ch=>{const x=ch.doc.data();if(ch.type==='added'&&x.status==='pending')toast(`${x.name} pidió acceso como ${x.role==='driver'?'operador':'usuario del panel'}. Revísalo en Usuarios.`,true,8000);});
-    firstU=false;renderDrivers();fillSelects();renderLive();},e=>toast(errMsg(e),true)));
-  unsubs.push(col('routes').onSnapshot(s=>{DATA.routes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));renderRoutes();fillSelects();}));
-  unsubs.push(col('live').onSnapshot(s=>{s.docs.forEach(d=>DATA.live[d.id]=d.data());renderLive();}));
-  let first=true;
-  unsubs.push(col('events').orderBy('ts','desc').limit(40).onSnapshot(s=>{
-    if(!first)s.docChanges().forEach(ch=>{const e=ch.doc.data();if(ch.type==='added'&&e.type==='off')toast(`${e.driverName}: salió de la ruta «${e.routeName}»`,true,8000);if(ch.type==='added'&&e.type==='arrived')toast(`${e.driverName} terminó «${e.routeName}»`);});
-    first=false;DATA.events=s.docs.map(d=>d.data());renderEvents();}));
-  unsubs.push(col('assignments').where('date','==',today()).onSnapshot(s=>{DATA.todayAsg=s.docs.map(d=>({id:d.id,...d.data()}));renderLive();}));
-  loadInvite();
-  setInterval(renderLive,30000);
-}
-
-/* ---------- Pestañas ---------- */
-let cur='live';
-function tab(t){cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
-  viewL.clearLayers();map.removeLayer(editL);
-  if(t==='live'){liveL.addTo(map);renderLive(true);}else map.removeLayer(liveL);
-  if(t!=='routes')closeEditor();
-  if(t==='asg')renderAsg();
-  if(t==='hist'&&!$('hFrom').value){$('hFrom').value=today(new Date(Date.now()-6*864e5));$('hTo').value=today();}
-}
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);};
-
-/* ---------- En vivo ---------- */
-const STATUS={ok:'En ruta',off:'Fuera de ruta',wait:'Yendo al inicio',idle:'Sin ruta activa'};
-const liveMk={};
-function renderLive(fit){
-  if(!ACC)return;
-  const rows=DATA.drivers.map(d=>{const l=DATA.live[d.id];const stale=l?.ts&&(Date.now()-l.ts.toDate())>180000;const st=!l||!l.active?'idle':l.status;return {d,l,st,stale};});
-  $('kOn').textContent=rows.filter(r=>r.st==='ok'&&!r.stale).length;
-  $('kOff').textContent=rows.filter(r=>r.st==='off').length;
-  $('kDone').textContent=DATA.todayAsg.filter(a=>a.status==='done').length;
-  $('liveList').innerHTML=rows.length?rows.sort((a,b)=>(b.st==='off')-(a.st==='off')||(a.st==='idle')-(b.st==='idle')).map(r=>`<li class="item click" data-uid="${esc(r.d.id)}"><span class="dot ${r.st==='idle'||r.stale?'':esc(r.st)}"></span><div class="grow"><div class="t">${esc(r.d.name)}${r.d.active===false?' <span class="tag">desactivado</span>':''}</div><div class="s">${r.st==='idle'?'Sin ruta activa':`${esc(r.l.routeName)} · ${STATUS[r.st]||''}${r.st==='off'?` (${fmtDist(r.l.dev||0)})`:''} · ${r.l.pct||0}%`}${r.l?` · ${r.stale?'<b>sin señal</b> ':''}${ago(r.l.ts)}`:''}</div></div></li>`).join(''):'<li class="empty">Aún no hay operadores aceptados. Ve a la pestaña Usuarios.</li>';
-  const seen=new Set();
-  rows.forEach(r=>{if(!r.l||!r.l.active)return;seen.add(r.d.id);const cls='drv '+(r.stale?'stale':r.st);
-    const ic=L.divIcon({className:cls,html:`<span>${esc(r.d.name.split(' ')[0])}</span>`,iconSize:[0,0]});
-    if(liveMk[r.d.id])liveMk[r.d.id].setLatLng([r.l.lat,r.l.lng]).setIcon(ic);else liveMk[r.d.id]=L.marker([r.l.lat,r.l.lng],{icon:ic}).addTo(liveL).on('click',()=>focusDriver(r.d.id));});
-  Object.keys(liveMk).forEach(k=>{if(!seen.has(k)){liveL.removeLayer(liveMk[k]);delete liveMk[k];}});
-  if(fit&&cur==='live'){const pts=Object.values(liveMk).map(m=>m.getLatLng());if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:15});}
-}
-function focusDriver(uid){const l=DATA.live[uid];viewL.clearLayers();
-  const a=DATA.todayAsg.find(x=>x.id===l?.assignmentId);if(a?.route?.g)drawRoute(viewL,dec(a.route.g));
-  if(l?.active)map.setView([l.lat,l.lng],15);else if(a?.route?.g)map.fitBounds(L.polyline(dec(a.route.g)).getBounds(),{padding:[30,30]});else toast('Ese chofer no tiene ruta activa.');}
-$('liveList').onclick=e=>{const li=e.target.closest('[data-uid]');if(li)focusDriver(li.dataset.uid);};
-const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar'};
-function renderEvents(){$('evList').innerHTML=DATA.events.length?DATA.events.map(e=>`<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'?'ok':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}</div><div class="s">${esc(e.routeName)} · ${e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`).join(''):'<li class="empty">Sin alertas todavía.</li>';}
-
-/* ---------- Rutas ---------- */
-function renderRoutes(){$('rList').innerHTML=DATA.routes.length?DATA.routes.map(r=>`<li class="item click" data-id="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${fmtDist(r.dist||0)}${r.dur?` · ~${Math.round(r.dur/60)} min`:''} · alerta a ${r.tol} m · llegada a ${r.arr||5} m</div></div><button class="btn sm" data-a="edit">Editar</button><button class="btn sm" data-a="asg">Asignar</button><button class="btn sm" data-a="del" aria-label="Eliminar ruta">×</button></li>`).join(''):'<li class="empty">No hay rutas guardadas.</li>';}
-$('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const r=DATA.routes.find(x=>x.id===li.dataset.id);const a=e.target.dataset.a;
-  if(a==='edit')openEditor(r);
-  else if(a==='asg'){tab('asg');$('gRoute').value=r.id;}
-  else if(a==='del'){if(e.target.dataset.sure){await col('routes').doc(r.id).delete();toast('Ruta eliminada');}else{e.target.dataset.sure=1;e.target.textContent='¿Seguro?';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='×';},3000);}}
-  else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();const C=dec(r.g);drawRoute(viewL,C);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
-
-/* Editor de ruta */
-const E={id:null,pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false};
-const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),
-  eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85,interactive:false}).addTo(editL),
-  eLine=L.polyline([],{color:'#12a35a',weight:7,bubblingMouseEvents:false}).addTo(editL),
-  sMark=L.layerGroup().addTo(editL);
-eLine.bindTooltip('Arrastra para agregar un punto de paso',{sticky:true,direction:'top'});
-const HINT='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.';
-$('bNew').onclick=()=>openEditor(null);
-function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
-  if(r&&!E.pts.length){E.imported=dec(r.g);}
-  $('eName').value=r?.name||'';$('eTol').value=String(r?.tol??10);$('eArr').value=String(r?.arr||5);
-  $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';editL.addTo(map);
-  setHint();renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
-function setHint(){$('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Para moverla o agregarle puntos, pulsa «Convertir en puntos editables».':HINT;$('eConv').hidden=!E.imported;}
-function closeEditor(){$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
-$('eCancel').onclick=closeEditor;
-const r6=ll=>[+(+ll[0]).toFixed(6),+(+ll[1]).toFixed(6)];
-function snap(){E.hist.push(JSON.stringify({pts:E.pts,destOnly:E.destOnly}));if(E.hist.length>50)E.hist.shift();}
-function changed(){renderPts();recompute();}
-/* Dónde insertar un punto intermedio: por tramo de la ruta trazada, o por menor desvío */
-function insertIndex(ll){const P=E.pts,n=P.length;if(n<2)return n;
-  if(E.wIdx.length===n&&E.coords.length>1){let bi=0,bd=Infinity;for(let i=0;i<E.coords.length-1;i++){const d=RF.segInfo(ll,E.coords[i],E.coords[i+1]).d;if(d<bd){bd=d;bi=i;}}
-    if(bd<200){for(let k=0;k<n-1;k++)if(bi>=E.wIdx[k]&&bi<E.wIdx[k+1])return k+1;return n-1;}}
-  let bk=1,bc=Infinity;for(let k=0;k<n-1;k++){const c=hav(P[k].ll,ll)+hav(ll,P[k+1].ll)-hav(P[k].ll,P[k+1].ll);if(c<bc){bc=c;bk=k+1;}}return bk;}
-function addPoint(kind,ll,label=''){if(kind==='end-push'){snap();E.pts.push({ll:r6(ll),stop:false,label});changed();return;}
-if(E.imported){toast('Primero pulsa «Convertir en puntos editables».',true);return;}
-  snap();const pt={ll:r6(ll),stop:kind==='stop',label};const P=E.pts;
-  if(kind==='start'){if(E.destOnly){P.unshift(pt);E.destOnly=false;}else if(P.length)P[0]=pt;else P.push(pt);}
-  else if(kind==='end'){if(P.length>=2)P[P.length-1]=pt;else if(P.length===1&&!E.destOnly)P.push(pt);else{E.pts=[pt];E.destOnly=true;toast('Destino marcado. Ahora marca el origen.');}}
-  else{if(P.length<2){toast('Primero marca origen y destino.',true);E.hist.pop();return;}P.splice(insertIndex(pt.ll),0,pt);}
-  changed();}
-map.on('click',e=>{if($('editor').hidden||cur!=='routes'||Date.now()-(drag.t||0)<400)return;if(E.imported){toast('Hay una ruta importada. Pulsa «Convertir en puntos editables» o Limpiar.');return;}
-  const ll=[e.latlng.lat,e.latlng.lng];addPoint(E.destOnly?'start':E.pts.length<2?(E.pts.length?'end':'start'):'end-push',ll);});
-/* Arrastrar la línea para crear un punto de paso */
-const drag={};
-eLine.on('mousedown',e=>{if(E.imported||E.pts.length<2)return;L.DomEvent.stop(e);map.dragging.disable();
-  drag.on=true;drag.ghost=L.marker(e.latlng,{icon:L.divIcon({className:'pin via',html:'<span>+</span>',iconSize:[28,28],iconAnchor:[14,14]}),interactive:false}).addTo(editL);drag.at=e.latlng;});
-map.on('mousemove',e=>{if(drag.on)drag.ghost.setLatLng(e.latlng);});
-map.on('mouseup',e=>{if(!drag.on)return;drag.on=false;drag.t=Date.now();map.dragging.enable();const ll=drag.ghost.getLatLng();editL.removeLayer(drag.ghost);
-  snap();const at=[drag.at.lat,drag.at.lng];E.pts.splice(insertIndex(at),0,{ll:r6([ll.lat,ll.lng]),stop:false,label:''});changed();});
-const role=(i,n,p)=>E.destOnly&&n===1?'end':i===0?'start':i===n-1&&n>1?'end':p.stop?'stop':'via',tagOf=(i,n)=>E.destOnly&&n===1?'B':i===0?'A':i===n-1&&n>1?'B':String(i);
-function renderPts(){markers.clearLayers();const n=E.pts.length;
-  E.pts.forEach((p,i)=>{const m=L.marker(p.ll,{draggable:true,icon:L.divIcon({className:'pin '+role(i,n,p),html:`<span>${tagOf(i,n)}</span>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(markers);
-    m.on('dragstart',snap);m.on('dragend',()=>{const ll=m.getLatLng();p.ll=r6([ll.lat,ll.lng]);recompute();});});
-  $('ePts').innerHTML=n?E.pts.map((p,i)=>`<li data-i="${i}"><span class="pin ${role(i,n,p)}"><span>${tagOf(i,n)}</span></span><input class="lab" value="${esc(p.label)}" placeholder="${role(i,n,p)==='start'?'Inicio':role(i,n,p)==='end'?'Destino':'Punto de paso'}" aria-label="Nombre del punto">${i>0&&i<n-1?`<label class="mini"><input type="checkbox" class="stp" ${p.stop?'checked':''}> Parada</label>`:''}<button class="mv" data-m="-1" aria-label="Subir"${i===0?' disabled':''}>↑</button><button class="mv" data-m="1" aria-label="Bajar"${i===n-1?' disabled':''}>↓</button><button class="x" aria-label="Quitar punto">×</button></li>`).join(''):'';}
-$('ePts').oninput=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('lab'))E.pts[+li.dataset.i].label=e.target.value;};
-$('ePts').onchange=e=>{const li=e.target.closest('li');if(li&&e.target.classList.contains('stp')){snap();E.pts[+li.dataset.i].stop=e.target.checked;renderPts();}};
-$('ePts').onclick=e=>{const li=e.target.closest('li');if(!li)return;const i=+li.dataset.i;
-  if(e.target.classList.contains('x')){snap();E.pts.splice(i,1);if(!E.pts.length)E.destOnly=false;changed();}
-  else if(e.target.dataset.m){const j=i+(+e.target.dataset.m);if(j<0||j>=E.pts.length)return;snap();[E.pts[i],E.pts[j]]=[E.pts[j],E.pts[i]];changed();}};
-$('eUndo').onclick=()=>{const h=E.hist.pop();if(!h){toast('No hay cambios que deshacer.');return;}const o=JSON.parse(h);E.pts=o.pts;E.destOnly=o.destOnly;changed();};
-$('eClear').onclick=()=>{snap();E.pts=[];E.imported=null;E.destOnly=false;setHint();changed();};
-$('eConv').onclick=()=>{const imp=E.imported;if(!imp)return;let tol=25,s2=simplify(imp,tol);while(s2.length>25){tol*=1.6;s2=simplify(imp,tol);}
-  snap();E.pts=s2.map((ll,i)=>({ll:r6(ll),stop:false,label:''}));E.imported=null;$('eSnap').checked=true;setHint();changed();
-  toast('Listo: la ruta ahora tiene puntos que puedes mover. Revisa que el trazo siga las calles que quieres.',false,7000);};
-/* Buscador: coordenadas, enlace de Google Maps o dirección */
-function parseCoords(q){let m=q.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||q.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||q.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-  if(!m)return null;let a=+m[1],b=+m[2];if(Math.abs(a)>90&&Math.abs(b)<=90)[a,b]=[b,a];if(Math.abs(a)>90||Math.abs(b)>180)return null;return [a,b];}
-let sResults=[];
-function showResults(list){sResults=list;sMark.clearLayers();
-  $('sRes').innerHTML=list.length?list.map((r,i)=>`<li class="item" data-i="${i}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="acts"><button class="btn sm pri" data-k="start">Origen</button><button class="btn sm pri" data-k="end">Destino</button><button class="btn sm" data-k="stop">Parada</button><button class="btn sm" data-k="via">Pasar por</button><button class="btn sm" data-k="see">Ver</button></div></div></li>`).join(''):'<li class="empty">Sin resultados. Prueba con calle, número y ciudad, o con coordenadas.</li>';
-  list.forEach((r,i)=>L.circleMarker(r.ll,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip(esc(r.name.split(',')[0])).addTo(sMark).on('click',ev=>{L.DomEvent.stop(ev);document.querySelector(`#sRes [data-i="${i}"]`)?.scrollIntoView({block:'nearest'});}));
-  if(list.length===1)map.setView(list[0].ll,Math.max(map.getZoom(),16));else if(list.length)map.fitBounds(L.latLngBounds(list.map(r=>r.ll)).pad(.3),{maxZoom:16});}
-$('sForm').onsubmit=async e=>{e.preventDefault();const q=$('sQ').value.trim();if(!q)return;
-  const c=parseCoords(q);if(c){showResults([{name:`Coordenadas ${c[0].toFixed(6)}, ${c[1].toFixed(6)}`,ll:c,label:''}]);return;}
-  $('sGo').disabled=true;$('sRes').innerHTML='<li class="empty">Buscando…</li>';
-  try{const b=map.getBounds(),base=CONFIG.geocoder||'https://nominatim.openstreetmap.org/search',cc=CONFIG.geocoderCountry??'mx';
-    const url=`${base}?format=jsonv2&limit=6&accept-language=es${cc?`&countrycodes=${cc}`:''}&viewbox=${b.getWest()},${b.getNorth()},${b.getEast()},${b.getSouth()}&q=${encodeURIComponent(q)}`;
-    const j=await (await fetch(url)).json();
-    showResults(j.map(x=>({name:x.display_name,ll:[+x.lat,+x.lon],label:(x.name||x.display_name.split(',')[0]).slice(0,40)})));}
-  catch(_){$('sRes').innerHTML='<li class="empty">No se pudo buscar ahora. Intenta de nuevo o usa coordenadas.</li>';}
-  $('sGo').disabled=false;};
-$('sRes').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const r=sResults[+b.closest('[data-i]').dataset.i];const k=b.dataset.k;
-  if(k==='see'){map.setView(r.ll,17);return;}
-  addPoint(k,r.ll,r.label);if(!(k!=='start'&&k!=='end'&&E.pts.length<2)){sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';}};
-$('eSnap').onchange=()=>recompute();
-$('eImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const ln=parseTrack(await f.text(),f.name);if(ln.length<2)throw 0;snap();E.imported=ln;E.pts=[];if(!$('eName').value)$('eName').value=f.name.replace(/\.\w+$/,'');
-    setHint();renderPts();await recompute();map.fitBounds(eLine.getBounds(),{padding:[30,30]});}catch(_){toast('No encontré una línea de ruta en ese archivo.',true);}};
-async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],legs=null;E.dur=0;
-  if(E.imported)raw=E.imported;
-  else if(E.pts.length>=2){if($('eSnap').checked){$('eStats').textContent='Calculando ruta por calles…';
-      try{const q=E.pts.map(p=>p.ll[1]+','+p.ll[0]).join(';');const r=await fetch(`${CONFIG.routing}${q}?overview=full&geometries=geojson&steps=true`);const j=await r.json();if(j.code!=='Ok')throw 0;
-        raw=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);legs=j.routes[0].legs;E.dur=Math.round(j.routes[0].duration);}
-      catch(_){if(my!==E.req)return;toast('No se pudo ajustar a calles; se usan líneas rectas entre puntos.',true);raw=E.pts.map(p=>p.ll);}}
-    else raw=E.pts.map(p=>p.ll);}
-  if(my!==E.req)return;
-  E.coords=raw.length>1?simplify(raw,3):[];E.cum=cumul(E.coords);
-  E.man=E.coords.length>1?(legs?fromSteps(legs,E.coords,E.cum):geoTurns(E.coords,E.cum)):[];
-  E.wIdx=[];if(!E.imported&&E.coords.length>1){let f=0;E.wIdx=E.pts.map(p=>{const k=nearestIdx(E.coords,p.ll,f);f=k;return k;});}
-  eCas.setLatLngs(E.coords);eLine.setLatLngs(E.coords);turnsL.clearLayers();
-  E.man.slice(0,-1).forEach(m=>L.circleMarker(E.coords[m[0]],{radius:5,color:'#1c1f22',weight:2,fillColor:'#f6c445',fillOpacity:1}).bindTooltip(esc(mText(m))).addTo(turnsL));
-  const tot=E.cum[E.cum.length-1];
-  $('eStats').innerHTML=E.coords.length>1?`<b>${fmtDist(tot)}</b>${E.dur?` · ~${Math.round(E.dur/60)} min sin tráfico`:''} · ${E.man.length-1} indicaciones`:(E.pts.length===1?'Marca al menos otro punto.':'');
-  $('eSave').disabled=E.coords.length<2;}
-$('eSave').onclick=async()=>{
-  const name=$('eName').value.trim();if(!name){toast('Ponle nombre a la ruta.',true);$('eName').focus();return;}
-  let from=0;const stops=[];
-  E.pts.forEach((p,i)=>{if(i>0&&i<E.pts.length-1&&p.stop){const k=nearestIdx(E.coords,p.ll,from);from=k;stops.push([k,p.label.trim()||`Parada ${stops.length+1}`]);}});
-  const doc={name,tol:+$('eTol').value,arr:+$('eArr').value,g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
-  $('eSave').disabled=true;
-  try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');closeEditor();}
-  catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}};
-
-/* ---------- Asignar ---------- */
-function fillSelects(){
-  const rs=DATA.routes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${fmtDist(r.dist||0)}</option>`).join('');
-  const ds=DATA.drivers.filter(d=>d.active!==false).map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
-  const keep=(id,html,ph)=>{const v=$(id).value;$(id).innerHTML=html||`<option value="">${ph}</option>`;if(v)$(id).value=v;};
-  keep('gRoute',rs,'Primero crea una ruta');keep('gDrv',ds,'Primero acepta operadores en Usuarios');
-  const hv=$('hDrv').value;$('hDrv').innerHTML='<option value="">Todos</option>'+DATA.drivers.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');$('hDrv').value=hv;
-}
-$('gDate').value=$('gDay').value=today();
-$('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value),d=DATA.drivers.find(x=>x.id===$('gDrv').value);
-  if(!r||!d){toast('Elige ruta y chofer.',true);return;}
-  $('gGo').disabled=true;
-  try{await col('assignments').add({routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
-      route:{n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
-    toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
-  catch(er){toast(errMsg(er),true);}
-  $('gGo').disabled=false;};
-let asgUnsub=null;
-function renderAsg(){if(asgUnsub)asgUnsub();
-  asgUnsub=col('assignments').where('date','==',$('gDay').value||today()).onSnapshot(s=>{const L_=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.driverName.localeCompare(b.driverName));
-    $('gList').innerHTML=L_.length?L_.map(a=>`<li class="item" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.driverName)}${a.note?` · ${esc(a.note)}`:''}${a.startedAt?` · inició ${hm(a.startedAt)}`:''}${a.endedAt?` · terminó ${hm(a.endedAt)}`:''}${a.progress!=null?` · ${a.progress}%`:''}</div></div><span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||esc(a.status)}</span>${a.status==='pending'?'<button class="btn sm" data-a="del">Quitar</button>':''}</li>`).join(''):'<li class="empty">Sin asignaciones ese día.</li>';});
-  unsubs.push(()=>asgUnsub&&asgUnsub());}
-$('gDay').onchange=renderAsg;
-$('gList').onclick=async e=>{if(e.target.dataset.a!=='del')return;try{await col('assignments').doc(e.target.closest('[data-id]').dataset.id).delete();toast('Asignación quitada');}catch(er){toast(errMsg(er),true);}};
-
-/* ---------- Historial ---------- */
-let H=[];
-$('hGo').onclick=async()=>{$('hGo').disabled=true;$('hDetail').innerHTML='';
-  try{const s=await col('assignments').where('date','>=',$('hFrom').value||'2000-01-01').where('date','<=',$('hTo').value||today()).orderBy('date','desc').get();
-    H=s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>!$('hDrv').value||a.driverUid===$('hDrv').value);
-    $('hList').innerHTML=H.length?H.map(a=>{const r=a.report||{};return `<li class="item click" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.date)} · ${esc(a.driverName)}${a.status==='done'?` · ${r.pct??a.progress??0}% cubierto`:''}</div></div>${r.offCount?`<span class="tag off">${r.offCount} desvío${r.offCount>1?'s':''}</span>`:''}<span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||''}</span></li>`;}).join(''):'<li class="empty">No hay recorridos en esas fechas.</li>';
-    $('hCsv').disabled=!H.length;
-  }catch(er){toast(errMsg(er),true);}
-  $('hGo').disabled=false;};
-$('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const a=H.find(x=>x.id===li.dataset.id);
-  document.querySelectorAll('#hList .item').forEach(x=>x.classList.toggle('sel',x===li));
-  viewL.clearLayers();const C=dec(a.route.g);drawRoute(viewL,C,'#7fd3a5');
-  const pts=await col(`assignments/${a.id}/points`).orderBy('seq').get();const T=[];pts.forEach(d=>{const p=d.data().p||[];for(let i=0;i+2<p.length;i+=3)T.push([p[i],p[i+1],p[i+2]*1000]);});
-  if(T.length>1)L.polyline(T.map(p=>[p[0],p[1]]),{color:'#1a73e8',weight:4,opacity:.9}).addTo(viewL);
-  const ev=await col('events').where('assignmentId','==',a.id).get();
-  ev.forEach(d=>{const x=d.data();if(x.type==='off'&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:'#d3302f',fillOpacity:1}).bindTooltip(`Salió de ruta ${hm(x.ts)}`).addTo(viewL);});
-  map.fitBounds(L.polyline(C.concat(T.map(p=>[p[0],p[1]]))).getBounds(),{padding:[30,30]});
-  const r=a.report||{};
-  const rows=[['Estado',a.status==='done'?(r.arrived?'Llegó al destino':`Terminada antes de llegar${r.left!=null?` (faltaban ${r.left} m)`:''}`):a.status==='active'?'En curso':'Pendiente'],['Inicio',hm(a.startedAt)],['Fin',hm(a.endedAt)],['Ruta cubierta',r.pct!=null?`${r.pct}% de ${fmtDist(a.route.dist||0)}`:'—'],['Distancia recorrida',r.driven!=null?fmtDist(r.driven):'—'],['Salidas de ruta',r.offCount?`${r.offCount} · ${r.offMin} min fuera · máx. ${fmtDist(r.maxDev||0)}`:r.offCount===0?'Ninguna':'—'],['Tramos saltados',r.skipped?fmtDist(r.skipped):r.offCount!=null?'Ninguno':'—']];
-  $('hDetail').innerHTML=`<div class="detail"><b>${esc(a.routeName)} · ${esc(a.driverName)}</b><table>${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join('')}</table><p class="note">Verde claro: ruta planeada. Azul: recorrido real. Rojo: salidas de ruta.</p>${T.length>1?'<button class="btn sm" id="hGpx">Descargar recorrido GPX</button>':''}</div>`;
-  if(T.length>1)$('hGpx').onclick=()=>download(`${slug(a.routeName)}-${a.date}-${slug(a.driverName)}.gpx`,gpx(`${a.routeName} ${a.date}`,T),'application/gpx+xml');};
-$('hCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const head=['Fecha','Ruta','Chofer','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)'];
-  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):''];});
-  download(`recorridos-${$('hFrom').value}-a-${$('hTo').value}.csv`,'﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\n'),'text/csv');};
-
-/* ---------- Choferes ---------- */
-async function loadInvite(){try{const s=await db.collection('invites').where('accountId','==',ACC).limit(1).get();$('dCode').textContent=s.empty?'—':s.docs[0].id;}catch(er){toast(errMsg(er),true);}
-  $('dInst').textContent=new URL('instalar.html',location.href).href;}
-$('delOpen').onclick=()=>{$('delBox').hidden=false;$('delPass').value='';$('delPass').focus();};
-$('delNo').onclick=()=>{$('delBox').hidden=true;};
-$('delGo').onclick=async()=>{const pass=$('delPass').value;if(!pass){toast('Escribe tu contraseña.',true);return;}
-  $('delGo').disabled=true;
-  try{stopAll();await eliminarCuenta(auth,db,auth.currentUser.email,pass);toast('Tu cuenta se eliminó.');show('vAuth');}
-  catch(er){toast(errMsg(er),true);if(auth.currentUser)boot(auth.currentUser);}
-  $('delGo').disabled=false;};
-$('dNew').onclick=async()=>{if(U.role!=='admin')return;if(!$('dNew').dataset.sure&&$('dCode').textContent!=='—'){$('dNew').dataset.sure=1;$('dNew').textContent='¿Seguro? El código anterior dejará de servir';setTimeout(()=>{delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';},4000);return;}
-  delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';
-  try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');}catch(er){toast(errMsg(er),true);}};
-$('dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(`Operadores: descarga la app en ${$('dInst').textContent}\nPanel: entra a ${location.href.split('#')[0]} y elige «Unirme a empresa»\nCódigo de empresa: ${$('dCode').textContent}`);toast('Copiado con instrucciones');}catch(_){toast('Selecciona el código y cópialo a mano');}};
-const ROLE={admin:'Administrador',base:'Base',driver:'Operador'};
-function uRow(u,actions){return `<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="t">${esc(u.name)}${u.id===U.uid?' <span class="tag">tú</span>':''}</div><div class="s">${esc(u.email)} · ${ROLE[u.role]||''}</div></div>${actions}</li>`;}
-function renderDrivers(){
-  const isA=U.role==='admin',us=DATA.users;
-  const pend=us.filter(u=>u.st==='pending');
-  $('reqN').hidden=!pend.length;$('reqN').textContent=pend.length;
-  $('reqBox').hidden=!pend.length;$('baseNote').hidden=isA;
-  const sel=(u,a)=>`<select class="role" data-a="${a}" aria-label="Perfil de ${esc(u.name)}">${['driver','base','admin'].map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE[r]}</option>`).join('')}</select>`;
-  $('uPend').innerHTML=pend.map(u=>uRow(u,!isA?'<span class="tag pending">Pendiente</span>':`${sel(u,'pick')}<button class="btn sm pri" data-a="ok">Aceptar</button><button class="btn sm" data-a="no">Negar</button>`)).join('');
-  const act=(u)=>!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`${sel(u,'role')}<button class="btn sm" data-a="rm">Quitar</button>`;
-  $('uStaff').innerHTML=us.filter(u=>u.st==='active'&&u.role!=='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">—</li>';
-  $('uDrv').innerHTML=us.filter(u=>u.st==='active'&&u.role==='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">Aún no hay operadores aceptados.</li>';
-  const old=us.filter(u=>u.st==='rejected'||u.st==='removed');
-  $('uOldBox').hidden=!old.length;
-  $('uOld').innerHTML=old.map(u=>uRow(u,`<span class="tag">${u.st==='rejected'?'Negado':'Quitado'}</span>${isA?`${sel(u,'pick')}<button class="btn sm" data-a="ok">Reactivar</button>`:''}`)).join('');
-}
-$('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||U.role!=='admin')return;
-  const u=DATA.users.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!u||u.id===U.uid)return;const a=b.dataset.a;
-  if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
-  const role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;
-  const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
-  try{if(!await setUser(u,upd))return;toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
-$('t-drv').addEventListener('change',async e=>{if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
-  try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
-/* Versión de prueba: 1 usuario de panel (el creador) y 1 operador activo */
-async function setUser(u,upd){
-  const willActive=(upd.status??u.st)==='active',role=upd.role??u.role;
-  if(PRO()||!willActive){await db.doc('users/'+u.id).update(upd);return true;}
-  if(role!=='driver'){toast('Versión de prueba: solo puede haber 1 usuario en el panel. Haz un donativo (pestaña Donativo) para agregar más.',true,9000);return false;}
-  const slot=ACCD.driverSlot||'',holder=slot&&slot!==u.id?DATA.users.find(x=>x.id===slot):null;
-  if(holder&&holder.st==='active'&&holder.role==='driver'){toast(`Versión de prueba: solo 1 operador activo (${holder.name}). Quítalo o haz un donativo para agregar más.`,true,9000);return false;}
-  const b=db.batch();if(slot!==u.id)b.update(db.doc('accounts/'+ACC),{driverSlot:u.id});b.update(db.doc('users/'+u.id),upd);await b.commit();return true;}
-/* Donativo */
-const AP=CONFIG.apoyo||{};
-$('tabDon').textContent=AP.pestana||'Donativo';
-const BANK=[['Banco',AP.banco],['Beneficiario',AP.beneficiario],['CLABE',AP.clabe],['Número de cuenta',AP.cuenta],['Tarjeta',AP.tarjeta],['Concepto',AP.concepto],['Monto sugerido',AP.montoSugerido]].filter(x=>(x[1]||'').trim());
-$('bank').innerHTML=BANK.length?BANK.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join(''):'<tr><td class="note" style="font-weight:400">Aún no hay datos bancarios. Se configuran en comun/config.js, sección «apoyo».</td></tr>';
-$('bankCopy').hidden=!BANK.length;
-if((AP.linkPago||'').trim()){$('payLink').href=AP.linkPago.trim();$('payLink').hidden=false;}
-$('bankCopy').onclick=async()=>{try{await navigator.clipboard.writeText(BANK.map(x=>`${x[0]}: ${x[1]}`).join('\n'));toast('Datos copiados');}catch(_){toast('Selecciónalos y cópialos a mano');}};
-$('trialBadge').onclick=()=>tab('don');
-$('pDate').value=today();
-function renderPlan(){const pro=PRO();$('trialBadge').hidden=pro;
-  $('planBox').innerHTML=pro?`<p class="plan">Versión completa ✓</p><p class="note" style="margin:0">Gracias por tu apoyo. Puedes tener todos los usuarios de panel y operadores que necesites.</p>`
-    :`<p class="plan">Versión de prueba</p><p style="margin:0">Incluye <b>1 usuario de panel</b> y <b>1 operador</b>. Con un donativo se activa la versión completa, sin límite de usuarios.</p><p class="note">${esc(AP.mensaje||'Haz tu depósito, transferencia o pago con tarjeta y avísanos abajo. Activaremos la versión completa al confirmarlo.')}</p>`;
-  $('trialUsers').hidden=pro;
-  $('trialUsers').innerHTML=pro?'':'<b>Versión de prueba:</b> 1 usuario de panel y 1 operador activo. <a href="#" id="goDon">Hacer un donativo</a> para agregar más.';
-  const g=document.getElementById('goDon');if(g)g.onclick=e=>{e.preventDefault();tab('don');};}
-const PST={reported:['Recibido, en revisión','pending'],verified:['Confirmado','done'],rejected:['No se pudo confirmar','off']};
-function renderPays(list){list.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  $('payList').innerHTML=list.map(p=>`<li class="item"><div class="grow"><div class="t">$${Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})} · ${esc(p.date)}</div><div class="s">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}${p.reply?` · <b>${esc(p.reply)}</b>`:''}</div></div><span class="tag ${(PST[p.status]||PST.reported)[1]}">${(PST[p.status]||PST.reported)[0]}</span></li>`).join('');}
-$('payForm').onsubmit=async e=>{e.preventDefault();if(U.role!=='admin')return;$('pGo').disabled=true;
-  try{await col('payments').add({status:'reported',amount:+$('pAmt').value,date:$('pDate').value,ref:$('pRef').value.trim(),note:$('pNote').value.trim(),by:U.uid,byName:U.name,byEmail:U.email||'',accountName:U.accName,createdAt:ST()});
-    toast('Gracias. Revisaremos tu donativo y activaremos la versión completa.',false,7000);$('pAmt').value=$('pRef').value=$('pNote').value='';}
-  catch(er){toast(errMsg(er),true);}
-  $('pGo').disabled=false;};
+const L=(window.CONFIG&&CONFIG.legal)||{};
+const m=(L.contacto||'').trim(),el=document.getElementById('mail');
+if(m){el.textContent='';const a=document.createElement('a');a.href='mailto:'+m;a.textContent=m;el.appendChild(a);el.classList.remove('blank');}
+const w=(L.responsable||'').trim();document.getElementById('who').textContent=w;
 }
 </script>
 </body>

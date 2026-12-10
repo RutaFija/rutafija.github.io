@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a6b3c">
+<title>Manual del operador · Ruta Fija</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: guía para el operador, frases cortas y directas
+   IDEA: libreta de bitácora del operador con encabezados en placa vial
+   PICTURE: índice en placas; dibujo de la pantalla de navegación
+   COLOUR/TYPE: blanco, tinta #16191b, verde #0a6b3c, amarillo #f6c445; Overpass
+   LAYOUT: una columna de lectura, índice fijo arriba en pantallas anchas */
+:root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--bg:light-dark(#fff,#16191b);--alt:light-dark(#f2f4f2,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#525b61,#a6afb5);--line:light-dark(#e2e5e7,#363c41)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;font:17px/1.65 Overpass,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#1c1f22;color:#fff;padding:28px max(5vw,16px) 22px;border-bottom:5px solid var(--amarillo)}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 9px;font-weight:900;text-decoration:none}
+header h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:14px 0 6px;font-weight:900}
+header p{margin:0;color:#c9d0d4}
+.toc{background:var(--alt);border-bottom:1px solid var(--line);padding:10px max(5vw,16px);display:flex;gap:8px;overflow-x:auto}
+.toc a{flex:none;text-decoration:none;font-weight:700;font-size:14px;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:5}}
+main{max-width:780px;margin:0 auto;padding:10px max(5vw,16px) 70px}
+h2{font-size:27px;line-height:1.15;margin:44px 0 10px;padding-top:12px;font-weight:900;display:flex;gap:10px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;min-width:38px;height:38px;border-radius:8px;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);font-size:19px}
+h3{font-size:20px;margin:26px 0 6px}
+ol,ul{padding-left:24px}li{margin:5px 0}
+.tip{border-left:6px solid var(--amarillo);background:var(--alt);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.warn{border-left-color:var(--rojo)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:16px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--alt);font-weight:800}
+.k{display:inline-block;padding:0 7px;border-radius:6px;background:var(--alt);border:1px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #0004}
+.back{display:inline-block;margin-top:40px;font-weight:700;color:var(--verde)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}}
+</style>
+</head>
+<body>
+<header><a class="plate" href="index.html" id="home">Ruta Fija</a><h1>Manual del operador</h1><p>App de navegación para Android. Versión 1.8.</p></header>
+<nav class="toc" aria-label="Contenido"><a href="#instalar">1. Instalar</a><a href="#registro">2. Registrarte</a><a href="#rutas">3. Mis rutas</a><a href="#navegar">4. Navegar</a><a href="#desvio">5. Desvíos</a><a href="#llegar">6. Paradas y llegada</a><a href="#fondo">7. Pantalla apagada</a><a href="#bateria">8. Batería</a><a href="#cuenta">9. Tu cuenta</a><a href="#problemas">10. Problemas</a></nav>
+<main>
+<p>Con esta app sigues la ruta que tu empresa te asigna. La app te guía con voz, te avisa si te sales del camino y, al llegar, manda el reporte a tu empresa. <b>La ruta es fija:</b> la app nunca te propone otro camino.</p>
+
+<h2 id="instalar"><span class="n">1</span>Instalar</h2>
+<ol><li>En el celular abre la página de instalación que te mandó tu empresa (termina en <b>instalar.html</b>) y toca <span class="k">Descargar la app</span>.</li>
+<li>Abre el archivo <b>RutaFija.apk</b>. Si el teléfono lo pide, permite <b>instalar apps de esta fuente</b> y vuelve a abrirlo.</li>
+<li>Toca <span class="k">Instalar</span>. Si sale un aviso de Play Protect, elige <span class="k">Instalar de todas formas</span>.</li></ol>
+<div class="tip">Para actualizar la app, descárgala de nuevo desde la misma página e instálala encima. No pierdes tu cuenta.</div>
+
+<h2 id="registro"><span class="n">2</span>Registrarte</h2>
+<ol><li>Abre <b>Ruta Fija</b> y toca <span class="k">Soy nuevo</span>.</li>
+<li>Escribe tu nombre, el <b>código de empresa</b> (6 letras y números que te da tu despachador), tu correo y una contraseña.</li>
+<li>Verás <b>Solicitud enviada</b>. Espera a que un administrador te acepte: la pantalla cambia sola.</li></ol>
+<p>Las siguientes veces usa <span class="k">Ya tengo cuenta</span>.</p>
+
+<h2 id="rutas"><span class="n">3</span>Mis rutas</h2>
+<p>Aquí aparecen las rutas que te asignaron, con fecha, distancia, tiempo estimado y la nota de tu despachador. Cuando te asignan una nueva, la app te avisa con voz.</p>
+<ul><li><span class="k">Iniciar ruta</span>: empieza una ruta nueva.</li><li><span class="k">Continuar ruta</span>: retoma una que ya habías iniciado (por ejemplo, si se apagó el teléfono).</li></ul>
+<p>La primera vez la app pide permiso de <b>ubicación</b> y de <b>notificaciones</b>: toca <b>Permitir</b> en los dos. Sin ubicación la app no puede guiarte.</p>
+
+<h2 id="navegar"><span class="n">4</span>La pantalla de navegación</h2>
+<svg viewBox="0 0 360 300" role="img" aria-label="Dibujo de la pantalla de navegación" style="width:100%;max-width:420px;display:block;margin:12px auto;border-radius:14px;box-shadow:0 6px 20px #0003">
+<rect width="360" height="300" fill="#e7ece6"/><path d="M40 300 L150 150 L320 40" stroke="#06341d" stroke-width="22" fill="none" stroke-linecap="round"/><path d="M40 300 L150 150 L320 40" stroke="#12a35a" stroke-width="13" fill="none" stroke-linecap="round"/>
+<path d="M100 222 l14 30 -14-7 -14 7z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<rect x="12" y="12" width="336" height="66" rx="10" fill="#0a6b3c" stroke="#fff" stroke-width="3"/><path d="M48 26 62 42 h-8 v24 h-12 v-24 h-8z" fill="#fff" transform="rotate(90 48 45)"/>
+<text x="84" y="44" font-family="Overpass,sans-serif" font-weight="900" font-size="24" fill="#fff">300 m</text><text x="84" y="66" font-family="Overpass,sans-serif" font-size="14" fill="#fff">Gira a la derecha en Av. Juárez</text>
+<rect x="120" y="196" width="110" height="26" rx="13" fill="#0a6b3c"/><text x="175" y="214" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="800" font-size="13" fill="#fff">En ruta</text>
+<rect x="0" y="236" width="360" height="64" fill="#1c1f22"/><rect x="0" y="236" width="360" height="4" fill="#f6c445"/>
+<g font-family="Overpass,sans-serif" font-weight="800" font-size="13" fill="#fff" text-anchor="middle"><rect x="12" y="254" width="104" height="34" rx="8" fill="#30363a"/><text x="64" y="276">Ver ruta</text><rect x="128" y="254" width="104" height="34" rx="8" fill="#30363a"/><text x="180" y="276">Voz: sí</text><rect x="244" y="254" width="104" height="34" rx="8" fill="#d3302f"/><text x="296" y="276">Terminar</text></g>
+</svg>
+<table><thead><tr><th>Parte</th><th>Qué te dice</th></tr></thead><tbody>
+<tr><td><b>Placa verde</b> (arriba)</td><td>La siguiente vuelta, la distancia y la calle. La flecha indica hacia dónde girar.</td></tr>
+<tr><td><b>Flecha azul</b></td><td>Tu posición. El mapa gira para que siempre veas hacia donde avanzas.</td></tr>
+<tr><td><b>Línea verde / gris</b></td><td>Verde: lo que falta de la ruta. Gris: lo que ya recorriste.</td></tr>
+<tr><td><b>Etiqueta central</b></td><td><b>En ruta</b> (verde), <b>Fuera de ruta</b> (rojo) o <b>Ve al inicio de la ruta</b> (gris).</td></tr>
+<tr><td><b>Barra inferior</b></td><td>Nombre de la ruta, distancia que falta y hora aproximada de llegada.</td></tr>
+<tr><td><span class="k">Ver ruta</span> / <span class="k">Navegar</span></td><td>Ver ruta muestra el recorrido completo. Navegar regresa a la vista de manejo. Si mueves el mapa con el dedo, deja de seguirte hasta que tocas Navegar.</td></tr>
+<tr><td><span class="k">Voz: sí / no</span></td><td>Activa o silencia las indicaciones habladas.</td></tr>
+<tr><td><span class="k">Terminar</span></td><td>Termina la ruta a mano. Hay que tocarlo dos veces para confirmar.</td></tr>
+</tbody></table>
+<p>La voz te avisa unos 300 m antes de cada vuelta y otra vez justo al llegar a ella.</p>
+<div class="tip">Si estás lejos del inicio, la placa se pone gris y una <b>línea roja</b> te lleva al punto de partida. La navegación empieza cuando llegas a la ruta.</div>
+
+<h2 id="desvio"><span class="n">5</span>Si te sales de la ruta</h2>
+<ul><li>La placa se pone <b>roja</b>, el teléfono vibra y escuchas «Fuera de ruta».</li>
+<li>El mapa cambia a una <b>vista general</b> (norte arriba) para que veas cuánto te alejaste. La <b>línea roja punteada</b> te marca el camino de regreso a la ruta.</li>
+<li>Al volver, escuchas «De vuelta en la ruta» y el mapa regresa a la vista de manejo.</li>
+<li>Si sigues fuera, la app te lo recuerda cada 45 segundos.</li></ul>
+<div class="tip warn">Tu empresa ve en el panel cada salida de ruta: cuándo, dónde y cuánto te alejaste. Si tienes que desviarte por una emergencia o un cierre de calle, avísale a tu despachador.</div>
+
+<h2 id="llegar"><span class="n">6</span>Paradas y llegada</h2>
+<ul><li>Al acercarte a una <b>parada</b> (punto amarillo) la app la anuncia con voz y un aviso en pantalla.</li>
+<li>Al llegar al <b>destino</b> (punto rojo), la ruta se termina sola y verás el resumen: porcentaje cubierto, distancia recorrida y salidas de ruta.</li>
+<li>Si debes terminar antes, toca <span class="k">Terminar</span> dos veces. El reporte indicará cuántos metros te faltaron.</li>
+<li>El reporte se envía solo a tu empresa. Si no tienes internet en ese momento, se envía cuando vuelva la señal.</li></ul>
+
+<h2 id="fondo"><span class="n">7</span>Pantalla apagada y otras apps</h2>
+<p>Puedes apagar la pantalla o abrir otra app: la ruta sigue y verás una notificación fija <b>«Ruta en curso»</b>. Tócala para regresar a la app.</p>
+<p>El botón <b>Atrás</b> de Android, durante una ruta, solo minimiza la app; no la cierra. <b>No cierres la app</b> desde la lista de apps recientes mientras haces una ruta.</p>
+
+<h2 id="bateria"><span class="n">8</span>Ahorro de batería</h2>
+<p>Algunas marcas cierran las apps en segundo plano para ahorrar batería y la ubicación deja de llegar a tu empresa. Configúralo una sola vez:</p>
+<table><thead><tr><th>Marca</th><th>Dónde</th></tr></thead><tbody>
+<tr><td>Samsung</td><td>Ajustes → Batería → Límites de uso en segundo plano → quita Ruta Fija de «Apps en suspensión». Luego Ajustes → Aplicaciones → Ruta Fija → Batería → <b>Sin restricciones</b>.</td></tr>
+<tr><td>Xiaomi / Redmi / POCO</td><td>Ajustes → Aplicaciones → Ruta Fija → Ahorro de batería → <b>Sin restricciones</b>. Activa también <b>Inicio automático</b>.</td></tr>
+<tr><td>Motorola, Oppo, Realme, Huawei y otras</td><td>Ajustes → Aplicaciones → Ruta Fija → Batería → <b>Sin restricciones</b> o «Permitir actividad en segundo plano».</td></tr>
+</tbody></table>
+
+<h2 id="cuenta"><span class="n">9</span>Tu cuenta</h2>
+<ul><li><span class="k">Salir</span> (arriba en Mis rutas) cierra tu sesión.</li>
+<li>Abajo de Mis rutas: <b>Política de privacidad</b> y <b>Eliminar mi cuenta</b> (te pide tu contraseña; no se puede deshacer).</li>
+<li>La app solo usa tu ubicación mientras tienes una ruta iniciada.</li></ul>
+
+<h2 id="problemas"><span class="n">10</span>Problemas comunes</h2>
+<table><thead><tr><th>Situación</th><th>Qué hacer</th></tr></thead><tbody>
+<tr><td>«Falta el permiso de ubicación»</td><td>Toca <span class="k">Abrir ajustes</span> → Permisos → Ubicación → <b>Permitir</b>. Regresa y toca <span class="k">Ya lo activé, reintentar</span>.</td></tr>
+<tr><td>Se queda en «Buscando GPS…»</td><td>Activa la ubicación del teléfono y sal a cielo abierto. En sótanos o bodegas cerradas no hay señal.</td></tr>
+<tr><td>Dice «Fuera de ruta» pero voy bien</td><td>Puede ser un salto del GPS entre edificios o bajo puentes; suele corregirse solo. Si se repite, avisa a tu despachador para que ajuste la tolerancia de la ruta.</td></tr>
+<tr><td>No suenan las indicaciones</td><td>Revisa que diga <b>Voz: sí</b> y sube el volumen multimedia.</td></tr>
+<tr><td>No aparece mi ruta</td><td>Confirma con tu despachador que te la asignó. Revisa que tengas internet.</td></tr>
+<tr><td>«Tu cuenta está desactivada» o «Acceso retirado»</td><td>Habla con tu despachador.</td></tr>
+<tr><td>«Ese código de empresa no existe»</td><td>Pide el código actual a tu despachador; pudo haber cambiado.</td></tr>
+</tbody></table>
+<a class="back" id="backLink" href="index.html">← Ir a la página principal</a>
+</main>
+<script>
+/* Dentro de la app se muestra en una ventana: ocultar enlaces que saldrían de ella */
+if(window.self!==window.top){document.getElementById('backLink').hidden=true;document.getElementById('home').removeAttribute('href');}
+</script>
+</body>
+</html>

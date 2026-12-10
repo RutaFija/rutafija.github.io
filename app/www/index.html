@@ -57,7 +57,7 @@ label.f input{display:block;width:100%;margin-top:4px;padding:12px;border:1px so
     <label class="f">Contraseña<input id="lPass" type="password" required minlength="6" autocomplete="current-password"></label>
     <div class="err" id="lErr"></div>
     <button class="btn pri full big" id="lGo">Entrar</button>
-    <p class="note" style="text-align:center;margin-top:14px"><a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a></p>
+    <p class="note" style="text-align:center;margin-top:14px"><a href="#" class="manOpen">Manual del operador</a> · <a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a></p>
   </form>
 </section>
 
@@ -79,7 +79,7 @@ h2{font-size:22px;margin:6px 0 10px}
   <div class="hdr"><span class="plate">Ruta</span><div class="who"><b id="wName"></b><span id="wAcc"></span></div><button class="btn" id="bOut">Salir</button></div>
   <h2>Mis rutas</h2>
   <div id="aList"></div>
-  <p class="foot"><a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a> · <a href="#" id="delOpen">Eliminar mi cuenta</a></p>
+  <p class="foot"><a href="#" class="manOpen"><b>📖 Manual del operador</b></a><br><a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a> · <a href="#" id="delOpen">Eliminar mi cuenta</a></p>
   <div class="over" id="del" hidden style="position:fixed">
     <h2>Eliminar mi cuenta</h2>
     <p>Se borran tu acceso, tu nombre, tu correo y tu última ubicación. Los recorridos ya hechos se quedan en el historial de tu empresa. <b>No se puede deshacer.</b></p>
@@ -143,6 +143,10 @@ h2{font-size:22px;margin:6px 0 10px}
   <p class="note">Esta pantalla se actualiza sola cuando te respondan.</p><button class="btn full" id="wOut" style="margin-top:14px">Salir</button></div>
 </section>
 <section id="boot" class="screen" style="background:var(--verde);display:grid;place-items:center;color:#fff;text-align:center"><div><span class="plate">Ruta Fija</span><p style="font-size:18px;margin-top:18px">Cargando…</p></div></section>
+<div id="man" hidden style="position:fixed;inset:0;z-index:2500;background:#fff;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:10px;padding:calc(10px + var(--sat)) 12px 10px;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo)"><span class="plate">Ruta</span><b style="flex:1">Manual del operador</b><button class="btn" id="manClose" style="background:#30363a;color:#fff;min-height:42px">Cerrar</button></div>
+  <iframe id="manFrame" title="Manual del operador" style="flex:1;border:0;width:100%"></iframe>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -373,6 +377,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* Enlaces a páginas del sitio (se abren en el navegador del teléfono) */
 document.addEventListener('click',e=>{const a=e.target.closest('a.lnk');if(!a)return;e.preventDefault();
   const url=(CONFIG.siteUrl||'')+a.dataset.url;if(!CONFIG.siteUrl){toast('Página no disponible');return;}location.href=url;});
+/* Manual del operador (incluido en la app, funciona sin internet) */
+document.addEventListener('click',e=>{if(!e.target.closest('.manOpen'))return;e.preventDefault();if(!$('manFrame').src)$('manFrame').src='manual-operador.html';$('man').hidden=false;});
+$('manClose').onclick=()=>{$('man').hidden=true;};
 /* Eliminar cuenta */
 $('delOpen').onclick=e=>{e.preventDefault();$('del').hidden=false;$('delErr').textContent='';$('delPass').value='';};
 $('delNo').onclick=()=>{$('del').hidden=true;};
@@ -383,7 +390,7 @@ $('delGo').onclick=async()=>{const pass=$('delPass').value;if(!pass){$('delErr')
   $('delGo').disabled=false;};
 
 /* Botón «atrás» de Android: durante la ruta, minimiza en lugar de cerrar (el GPS sigue activo) */
-if(APP)APP.addListener('backButton',()=>{if(NAV&&!NAV.done){APP.minimizeApp();toast('La ruta sigue activa');}else if(NAV){leaveNav();}else APP.exitApp();});
+if(APP)APP.addListener('backButton',()=>{if(!$('man').hidden){$('man').hidden=true;return;}if(NAV&&!NAV.done){APP.minimizeApp();toast('La ruta sigue activa');}else if(NAV){leaveNav();}else APP.exitApp();});
 }
 </script>
 </body>
