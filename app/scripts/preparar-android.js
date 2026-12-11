@@ -33,3 +33,14 @@ for (const [k, v] of Object.entries(extra)) {
 }
 fs.writeFileSync(stringsPath, s);
 console.log('Proyecto Android preparado.');
+
+// Ícono de la app y pantalla de arranque: copia app/icono/res sobre los recursos de Android.
+function copiar(origen, destino) {
+  for (const f of fs.readdirSync(origen, { withFileTypes: true })) {
+    const o = path.join(origen, f.name), d = path.join(destino, f.name);
+    if (f.isDirectory()) { fs.mkdirSync(d, { recursive: true }); copiar(o, d); }
+    else fs.copyFileSync(o, d);
+  }
+}
+const iconos = path.join(__dirname, '..', 'icono', 'res');
+if (fs.existsSync(iconos)) { copiar(iconos, path.join(base, 'res')); console.log('Ícono y pantalla de arranque aplicados.'); }

@@ -1,0 +1,12 @@
+<!-- Símbolo: ruta fija (línea blanca con quiebres de calle) que termina en un pin amarillo -->
+<g id="sym">
+  <path d="M300 760 L300 600 Q300 560 340 560 L560 560 Q600 560 600 520 L600 430" fill="none" stroke="#06341d" stroke-width="96" stroke-linecap="round" stroke-linejoin="round" transform="translate(6 10)" opacity=".35"/>
+  <path d="M300 760 L300 600 Q300 560 340 560 L560 560 Q600 560 600 520 L600 430" fill="none" stroke="#ffffff" stroke-width="84" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="300" cy="760" r="62" fill="#ffffff"/>
+  <circle cx="300" cy="760" r="30" fill="#0a6b3c"/>
+  <g transform="translate(600 300)">
+    <path d="M0 175 C-40 120 -125 40 -125 -45 A125 125 0 0 1 125 -45 C125 40 40 120 0 175 Z" fill="#06341d" opacity=".35" transform="translate(6 10)"/>
+    <path d="M0 175 C-40 120 -125 40 -125 -45 A125 125 0 0 1 125 -45 C125 40 40 120 0 175 Z" fill="#f6c445" stroke="#ffffff" stroke-width="22" stroke-linejoin="round"/>
+    <circle cx="0" cy="-45" r="48" fill="#0a6b3c"/>
+  </g>
+</g>
