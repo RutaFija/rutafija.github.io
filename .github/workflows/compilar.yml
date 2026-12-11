@@ -37,12 +37,24 @@ jobs:
           cache: gradle
           cache-dependency-path: app/package.json
 
+      - name: Calcular la dirección del sitio
+        run: |
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          REPO="$(echo '${{ github.event.repository.name }}' | tr '[:upper:]' '[:lower:]')"
+          # Repositorio llamado usuario.github.io => el sitio queda en la raíz (sin /nombre/)
+          if [ -n "${{ vars.SITE_URL }}" ]; then SITE="${{ vars.SITE_URL }}";
+          elif [ "$REPO" = "$OWNER.github.io" ]; then SITE="https://$REPO/";
+          else SITE="https://$OWNER.github.io/$REPO/"; fi
+          echo "SITE_URL=$SITE" >> "$GITHUB_ENV"
+          echo "Sitio: $SITE"
+
       - name: Preparar archivos de la app
         working-directory: app
         run: |
           mkdir -p www/vendor
           cp ../comun/config.js ../comun/geo.js ../comun/cuenta.js www/
-          echo "window.CONFIG.siteUrl='https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/';" >> www/config.js
+          cp ../panel/manual-operador.html www/
+          echo "window.CONFIG.siteUrl='$SITE_URL';" >> www/config.js
           for f in app auth firestore; do
             curl -fsSL "https://www.gstatic.com/firebasejs/10.14.1/firebase-$f-compat.js" -o "www/vendor/firebase-$f-compat.js"
           done
@@ -72,17 +84,22 @@ jobs:
         run: |
           mkdir -p sitio
           cp panel/*.html comun/config.js comun/geo.js comun/cuenta.js sitio/
-          echo "window.CONFIG.siteUrl='https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/';" >> sitio/config.js
+          echo "window.CONFIG.siteUrl='$SITE_URL';" >> sitio/config.js
           cp app/android/app/build/outputs/apk/debug/app-debug.apk sitio/RutaFija.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: RutaFija-apk
           path: sitio/RutaFija.apk
+          overwrite: true
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: sitio
+          # Nombre distinto en cada reintento, para que «Re-run» no choque con el paquete anterior
+          name: sitio-${{ github.run_attempt }}
       - id: publicar
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: sitio-${{ github.run_attempt }}
