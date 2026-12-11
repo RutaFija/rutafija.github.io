@@ -97,7 +97,11 @@ h2{font-size:22px;margin:6px 0 10px}
 .car{width:46px;height:46px;filter:drop-shadow(0 2px 4px #0007)}.car svg{width:100%;height:100%;fill:#1a73e8;stroke:#fff;stroke-width:3;stroke-linejoin:round}
 #sNav .maplibregl-ctrl-attrib{font-size:11px}#sNav .maplibregl-ctrl-bottom-right{bottom:calc(120px + var(--sab))}
 #sign{position:absolute;z-index:1000;top:calc(10px + var(--sat));left:10px;right:10px;display:flex;gap:14px;align-items:center;padding:12px 16px;background:var(--verde);color:#fff;border:3px solid #fff;outline:3px solid var(--verde);border-radius:12px;box-shadow:0 8px 24px #0006}
-#sign.off{background:var(--rojo);outline-color:var(--rojo)}#sign.wait{background:#3b4247;outline-color:#3b4247}
+#sign.off{background:var(--rojo);outline-color:var(--rojo)}#sign.rep{background:#6a3fc8;outline-color:#6a3fc8}.pill.geo{background:#6a3fc8}
+.repbar{position:absolute;z-index:1000;left:10px;right:10px;bottom:calc(122px + var(--sab));background:#fff;border-radius:14px;padding:12px;box-shadow:0 8px 24px #0005;border:3px solid #6a3fc8}
+.repbar .rt{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}.repbar .rt b{font-size:17px}.repbar .rt span{color:#5b646a;font-weight:700;white-space:nowrap}
+.repbar .btn{width:100%}.repbar .btn:disabled{background:#cfd4d7;color:#5b646a;opacity:1}
+#sign.wait{background:#3b4247;outline-color:#3b4247}
 .arw{flex:none;width:64px;height:64px;transition:transform .3s}.arw svg{width:100%;height:100%;fill:#fff}
 .dist{font-size:40px;font-weight:800;line-height:1;white-space:nowrap}
 .txt{font-size:19px;line-height:1.2;margin-top:4px}
@@ -123,6 +127,11 @@ h2{font-size:22px;margin:6px 0 10px}
   <div id="bar">
     <div class="meta"><b id="dName"></b><span id="dRem"></span></div>
     <div class="tools"><button class="btn" id="bCenter">Ver ruta</button><button class="btn" id="bMute">Voz: sí</button><button class="btn warn" id="bEnd">Terminar</button></div>
+  </div>
+  <div class="repbar" id="repBox" hidden>
+    <div class="rt"><b id="repName">Punto de reporte</b><span id="repDist"></span></div>
+    <button class="btn pri big" id="bCheck" disabled>Confirmar arribo</button>
+    <p class="note" id="repNote" style="margin:6px 0 0;font-size:14px">Acércate al punto para poder confirmar.</p>
   </div>
   <div class="over" id="perm" hidden>
     <h2>Falta el permiso de ubicación</h2>
@@ -245,8 +254,9 @@ function listen(){
     renderList();
   },er=>{$('aList').innerHTML=`<p class="empty">${esc(errMsg(er))}</p>`;});
 }
+function repLabel(j){try{return JSON.parse(j).label||'el punto de reporte';}catch(_){return 'el punto de reporte';}}
 function renderList(){
-  $('aList').innerHTML=ASG.length?ASG.map(a=>{const d=a.date===today()?'Hoy':a.date;return `<div class="as ${a.status==='active'?'active':''}" data-id="${esc(a.id)}"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(d)} · ${fmtDist(a.route?.dist||0)}${a.route?.d?` · ~${Math.round(a.route.d/60)} min`:''}${a.status==='active'?' · <b>En curso</b>':''}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}<button class="btn pri full big">${a.status==='active'?'Continuar ruta':'Iniciar ruta'}</button></div>`;}).join('')
+  $('aList').innerHTML=ASG.length?ASG.map(a=>{const d=a.date===today()?'Hoy':a.date;return `<div class="as ${a.status==='active'?'active':''}" data-id="${esc(a.id)}"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(d)} · ${a.route?.k==='geo'?`📍 Reportarse en ${esc(repLabel(a.route.rep))}`:`${fmtDist(a.route?.dist||0)}${a.route?.d?` · ~${Math.round(a.route.d/60)} min`:''}`}${a.status==='active'?' · <b>En curso</b>':''}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}<button class="btn pri full big">${a.status==='active'?'Continuar':a.route?.k==='geo'?'Iniciar':'Iniciar ruta'}</button></div>`;}).join('')
     :'<p class="empty">No tienes rutas asignadas.<br>Cuando tu despachador te asigne una, aparecerá aquí.</p>';
 }
 $('aList').onclick=e=>{if(!e.target.closest('button'))return;const a=ASG.find(x=>x.id===e.target.closest('[data-id]').dataset.id);if(a)startNav(a);};
@@ -261,11 +271,14 @@ const MV={map:null,ready:null,me:null,onMap:false,
     const el=document.createElement('div');el.className='car';el.innerHTML='<svg viewBox="0 0 40 40"><path d="M20 3 35 36 20 28 5 36z"/></svg>';
     this.me=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'});
     this.ready=new Promise(res=>m.on('load',()=>{const E={type:'FeatureCollection',features:[]},J={'line-join':'round','line-cap':'round'};
-      ['route','done','guide','pts'].forEach(id=>m.addSource(id,{type:'geojson',data:E}));
+      ['route','done','guide','geo','walk','pts'].forEach(id=>m.addSource(id,{type:'geojson',data:E}));
+      m.addLayer({id:'geo-fill',type:'fill',source:'geo',paint:{'fill-color':'#6a3fc8','fill-opacity':.1}});
+      m.addLayer({id:'geo-line',type:'line',source:'geo',paint:{'line-color':'#6a3fc8','line-width':2,'line-dasharray':[2,2]}});
       m.addLayer({id:'route-case',type:'line',source:'route',layout:J,paint:{'line-color':'#06341d','line-width':13}});
       m.addLayer({id:'route',type:'line',source:'route',layout:J,paint:{'line-color':'#12a35a','line-width':8}});
       m.addLayer({id:'done',type:'line',source:'done',layout:J,paint:{'line-color':'#8a949b','line-width':8}});
       m.addLayer({id:'guide',type:'line',source:'guide',layout:{'line-cap':'round'},paint:{'line-color':'#d3302f','line-width':6,'line-dasharray':[1.5,1.5]}});
+      m.addLayer({id:'walk',type:'line',source:'walk',layout:{'line-cap':'round'},paint:{'line-color':'#6a3fc8','line-width':5,'line-dasharray':[1.2,1.2]}});
       m.addLayer({id:'pts',type:'circle',source:'pts',paint:{'circle-radius':['get','r'],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3,'circle-pitch-alignment':'map'}});
       res();}));
     return this.ready;},
@@ -273,37 +286,47 @@ const MV={map:null,ready:null,me:null,onMap:false,
   points(list){const src=this.map.getSource('pts');if(src)src.setData({type:'FeatureCollection',features:list.map(([p,c,r])=>({type:'Feature',properties:{c,r},geometry:{type:'Point',coordinates:[p[1],p[0]]}}))});},
   setMe(p,h){this.me.setLngLat([p[1],p[0]]).setRotation(h||0);if(!this.onMap){this.me.addTo(this.map);this.onMap=true;}},
   nav(p,h){const H=this.map.getContainer().clientHeight;this.map.easeTo({center:[p[1],p[0]],bearing:h,pitch:60,zoom:17.6,padding:{top:Math.round(H*.42),bottom:150,left:0,right:0},duration:950,easing:t=>t});},
-  over(pts){const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend([p[1],p[0]]));
-    this.map.fitBounds(b,{padding:{top:180,bottom:200,left:50,right:50},bearing:0,pitch:0,maxZoom:17,duration:950});}
+  over(pts,maxZoom=17,bottom=200){const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend([p[1],p[0]]));
+    this.map.fitBounds(b,{padding:{top:180,bottom,left:50,right:50},bearing:0,pitch:0,maxZoom,duration:950});},
+  poly(id,C){const src=this.map.getSource(id);if(src)src.setData(C&&C.length>2?{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[C.map(p=>[p[1],p[0]])]}}:{type:'FeatureCollection',features:[]});}
 };
 function updBtn(){const D=NAV;if(!D)return;const follow=D.follow;$('bCenter').textContent=follow?'Ver ruta':'Navegar';$('bCenter').classList.toggle('pri',!follow);}
 /* Rumbo: sobre la ruta usa la dirección de la ruta 30 m adelante (estable); fuera de ella, el movimiento real */
 function heading(D,p){if(D.joined&&!D.off){const q=RF.pointAt(D.C,D.cum,Math.min(D.total,D.along+30))[0];if(hav(p,q)>3)return bearing(p,q);}
   const t=D.track;for(let i=t.length-2;i>=0&&i>t.length-6;i--)if(hav(t[i],p)>6)return bearing(t[i],p);return D.head||0;}
 function view(p){const D=NAV;D.head=heading(D,p);MV.setMe(p,D.head);
-  const mode=(D.off||!D.joined)?'over':'nav';
+  const mode=D.inGeo?'rep':D.geoOnly?'go':(D.off||!D.joined)?'over':'nav';
   if(mode!==D.mode){D.mode=mode;D.follow=true;updBtn();}
   if(!D.follow)return;
   if(mode==='nav')MV.nav(p,D.head);
+  else if(mode==='rep')MV.over([p,D.rep.ll],19,260);
+  else if(mode==='go')MV.over([p,D.rep.ll],17,200);
   else{const {C,cum}=D;const pts=[p,D.tgt||C[0]];
     if(D.joined){for(let i=Math.max(0,D.seg-2);i<C.length&&cum[i]-cum[D.seg]<300;i++)pts.push(C[i]);}
     MV.over(pts);}}
 
+function circle(ll,r,n=64){const out=[];for(let i=0;i<=n;i++)out.push(RF.offsetPt(ll,i*360/n,r));return out;}
+function drawStatic(D){const {C,stops,rep}=D;
+  MV.points(D.geoOnly?[[rep.ll,'#6a3fc8',10]]:[[C[0],'#0a6b3c',9],[C[C.length-1],'#d3302f',9],...stops.map(s=>[C[s[0]],'#f6c445',8]),...(rep?[[rep.ll,'#6a3fc8',10]]:[])]);
+  MV.poly('geo',rep?circle(rep.ll,rep.r||200):null);MV.line('walk',[]);}
 async function startNav(a){
   show('sNav');await Promise.race([MV.init(),new Promise(r=>setTimeout(r,8000))]);MV.map.resize();
-  $('sum').hidden=true;$('perm').hidden=true;
-  const R=a.route,C=dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t??10,arr=R.a||5;
+  $('sum').hidden=true;$('perm').hidden=true;$('repBox').hidden=true;$('pill').hidden=false;
+  const R=a.route;let rep=null;try{rep=R.rep?JSON.parse(R.rep):null;}catch(_){}if(rep&&!rep.ll)rep=null;
+  const geoOnly=R.k==='geo'&&!!rep;
+  const C=geoOnly?[rep.ll]:dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t??10,arr=R.a||5;
   const man=JSON.parse(R.m||'[]').filter(m=>m[0]<C.length),stops=JSON.parse(R.s||'[]').filter(s=>s[0]<C.length);
-  const D=NAV={a,R,C,cum,total,tol,arr,man,stops,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
+  const D=NAV={a,R,C,cum,total,tol,arr,man,stops,rep,geoOnly,trackT:[],inGeo:false,geoAt:0,geoIdx:0,repOk:false,checkIn:0,checkDist:null,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
     track:[],buf:[],seq:0,lastFlush:Date.now(),lastLive:0,lastP:null,lastAcc:0,t0:Date.now(),ann:new Set(),follow:true,mode:'',head:0,tgt:null,lastOffSay:0,watch:null,done:false};
   MV.line('route',C);MV.line('done',[]);MV.line('guide',[]);
-  MV.points([[C[0],'#0a6b3c',9],[C[C.length-1],'#d3302f',9],...stops.map(s=>[C[s[0]],'#f6c445',8])]);
+  drawStatic(D);
   if(MV.onMap){MV.me.remove();MV.onMap=false;}
-  MV.over(C);D.mode='over';updBtn();
-  MV.ready.then(()=>{if(NAV!==D)return;MV.line('route',C);MV.points([[C[0],'#0a6b3c',9],[C[C.length-1],'#d3302f',9],...stops.map(s=>[C[s[0]],'#f6c445',8])]);});
+  MV.over(geoOnly?[rep.ll]:C);D.mode='over';updBtn();
+  MV.ready.then(()=>{if(NAV!==D)return;MV.line('route',C);drawStatic(D);});
   $('dName').textContent=a.routeName;$('dRem').textContent=fmtDist(total);setPill('','Buscando GPS…');setSign('wait',0,'Buscando señal GPS…');$('sDist').textContent='—';
   if(a.status!=='active'){col('assignments').doc(a.id).update({status:'active',startedAt:ST()}).catch(()=>{});logEvent('start');}
-  say(`${a.status==='active'?'Continuando':'Iniciando'} ruta ${a.routeName}.`);
+  say(geoOnly?`${a.status==='active'?'Continuando':'Iniciando'}. Al llegar, repórtate en ${rep.label||'el punto de reporte'}.`:`${a.status==='active'?'Continuando':'Iniciando'} ruta ${a.routeName}.`);
+  if(geoOnly){$('bCenter').hidden=true;}else $('bCenter').hidden=false;
   try{navigator.wakeLock?.request('screen').then(l=>D.lock=l).catch(()=>{});}catch(e){}
   watch();
 }
@@ -322,14 +345,18 @@ function best(p,from,to){const C=NAV.C;let b=null;for(let i=Math.max(0,from);i<=
 function logEvent(type,extra={}){const D=NAV,p=D.lastP;col('events').add({type,driverUid:UID,driverName:ME.name,assignmentId:D.a.id,routeName:D.a.routeName,ts:ST(),...(p?{lat:p[0],lng:p[1]}:{}),...extra}).catch(()=>{});}
 function pushLive(force){const D=NAV,now=Date.now();if(!D.lastP||(!force&&now-D.lastLive<(CONFIG.liveEverySeconds||15)*1000))return;D.lastLive=now;
   db.doc(`accounts/${ACC}/live/${UID}`).set({driverUid:UID,name:ME.name,lat:D.lastP[0],lng:D.lastP[1],acc:Math.round(D.lastAcc||0),ts:ST(),assignmentId:D.a.id,routeName:D.a.routeName,
-    status:D.off?'off':D.joined?'ok':'wait',dev:Math.round(D.curDev||0),pct:Math.min(100,Math.round(D.along/D.total*100)),active:!D.done}).catch(()=>{});}
+    status:D.inGeo?'geo':D.geoOnly?'go':D.off?'off':D.joined?'ok':'wait',dev:Math.round(D.curDev||0),pct:Math.min(100,Math.round(D.along/D.total*100)),active:!D.done}).catch(()=>{});}
 function flush(force){const D=NAV;if(!D.buf.length||(!force&&Date.now()-D.lastFlush<30000&&D.buf.length<300))return;
   col(`assignments/${D.a.id}/points`).add({seq:Date.now(),p:D.buf.splice(0)}).catch(()=>{});D.lastFlush=Date.now();}
 
 function onPos(p,acc=10){
   const D=NAV;if(!D||D.done)return;const now=Date.now(),{C,cum,tol}=D;
-  const lt=D.track[D.track.length-1];if(!lt||hav(lt,p)>4){D.track.push(p);D.buf.push(+p[0].toFixed(6),+p[1].toFixed(6),Math.round(now/1000));}
+  const lt=D.track[D.track.length-1];if(!lt||hav(lt,p)>4){D.track.push(p);D.trackT.push(now);D.buf.push(+p[0].toFixed(6),+p[1].toFixed(6),Math.round(now/1000));}
   D.lastP=p;D.lastAcc=acc;
+  if(D.rep){const dR=hav(p,D.rep.ll);if(!D.inGeo&&dR<=(D.rep.r||200))enterGeo(p,dR);
+    if(D.inGeo){repUpdate(p,acc,dR);view(p);pushLive(false);flush(false);return;}
+    if(D.geoOnly){setSign('',dR,`Rumbo a ${D.rep.label||'el punto de reporte'}`,bearing(p,D.rep.ll));setPill('ok','Rumbo al cliente');
+      $('dRem').textContent=`${fmtDist(dR)} al punto de reporte · zona de ${D.rep.r||200} m`;view(p);pushLive(false);flush(false);return;}}
   const thr=D.off?Math.max(3,tol*.8):tol+Math.min(acc||0,30)*.5;
   let end=D.seg;while(end<C.length-1&&cum[end]-cum[D.seg]<1500)end++;
   let b=best(p,D.seg-3,end);
@@ -357,25 +384,52 @@ function update(){const D=NAV,{cum,man,stops}=D;
     if(d<=400&&d>130&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`En ${sayDist(d)}, ${lcFirst(mText(nm))}.`);}
     if(d<=60&&!D.ann.has(k+'n')){D.ann.add(k+'n');say(mText(nm)+'.');}}
   for(const s of stops)if(!D.ann.has('s'+s[0])&&D.along>=cum[s[0]]-40){D.ann.add('s'+s[0]);say(`Parada: ${s[1]}.`);toast(`Parada: ${s[1]}`,6000);logEvent('stop',{label:s[1]});}
-  if(D.total-D.along<=D.arr){finish(true);return;}
+  if(D.total-D.along<=D.arr){if(D.rep){enterGeo(D.lastP,hav(D.lastP,D.rep.ll));repUpdate(D.lastP,D.lastAcc,hav(D.lastP,D.rep.ll));return;}finish(true);return;}
   updateBar();}
 function updateBar(){const D=NAV,rem=Math.max(0,D.total-D.along),sec=D.R.d?D.R.d*rem/D.total:rem/8.3;
   $('dRem').textContent=`${fmtDist(rem)} restantes · llegada aprox. ${new Date(Date.now()+sec*1000).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`;}
 
+/* Zona del cliente: la unidad se estaciona y el operador camina al punto de reporte */
+function enterGeo(p,dR){const D=NAV;if(D.inGeo)return;D.inGeo=true;D.geoAt=Date.now();D.geoIdx=Math.max(0,D.track.length-1);
+  if(D.off){D.off=false;D.offMs+=Date.now()-D.offT0;}MV.line('guide',[]);D.mode='';D.follow=true;updBtn();
+  $('repName').textContent=D.rep.label||'Punto de reporte';$('repBox').hidden=false;$('pill').hidden=true;
+  buzz();say(`Llegaste a la zona del cliente. Estaciona la unidad y camina a reportarte en ${D.rep.label||'el punto de reporte'}.`);
+  logEvent('geo_in',{dist:Math.round(dR)});pushLive(true);}
+function repUpdate(p,acc,dR){const D=NAV;const lim=(D.rep.c||15)+Math.min(acc||0,15);const ok=dR<=lim;D.repOk=ok;
+  setSign('rep',dR,ok?`Estás en ${D.rep.label||'el punto'}. Confirma tu arribo.`:`Camina a ${D.rep.label||'el punto de reporte'}`,bearing(p,D.rep.ll));
+  $('repDist').textContent=ok?'Llegaste':`a ${fmtDist(dR)}`;$('bCheck').disabled=!ok;
+  $('repNote').textContent=ok?'Pulsa para registrar tu llegada.':`Acércate a menos de ${D.rep.c||15} m del punto para poder confirmar.`;
+  MV.line('walk',ok?[]:[p,D.rep.ll]);
+  if(ok&&!D.ann.has('repok')){D.ann.add('repok');buzz();say('Estás en el punto de reporte. Confirma tu arribo.');}
+  $('dRem').textContent=`A pie · ${fmtDist(dR)} al punto de reporte`;}
+$('bCheck').onclick=()=>{const D=NAV;if(!D||D.done||!D.repOk)return;D.checkIn=Date.now();D.checkDist=Math.round(hav(D.lastP,D.rep.ll));
+  logEvent('checkin',{dist:D.checkDist,label:D.rep.label||''});finish(true);};
+/* Espera dentro de la zona: periodos de 90 s o más sin moverse más de 25 m. El último antes del reporte marca cuándo salió a pie. */
+function approach(D){if(!D.inGeo||!D.checkIn)return null;const T=D.track,TT=D.trackT,n=T.length;let i=Math.max(0,D.geoIdx),start=D.geoAt,park=null,wait=0;
+  while(i<n){let j=i;while(j+1<n&&hav(T[i],T[j+1])<25)j++;const endT=j+1<n?TT[j+1]:D.checkIn,span=endT-TT[i];
+    if(span>=90000&&!(j+1>=n&&hav(T[i],D.rep.ll)<=(D.rep.c||15)+15)){park=T[i];start=endT;wait+=span;}
+    i=j+1;}
+  return {approachAt:start,park,wait};}
 function finish(arrived){
   const D=NAV;if(!D||D.done)return;D.done=true;unwatch();
   if(D.off)D.offMs+=Date.now()-D.offT0;
   try{D.lock?.release();}catch(e){}
-  say(arrived?'Llegaste a tu destino. Ruta terminada.':'Ruta terminada.');
+  say(D.checkIn?'Arribo confirmado. Ruta terminada.':arrived?'Llegaste a tu destino. Ruta terminada.':'Ruta terminada.');
   let driven=0;for(let i=1;i<D.track.length;i++)driven+=hav(D.track[i-1],D.track[i]);
   const cover=Math.max(0,D.along-D.skipped),pct=Math.min(100,Math.round(cover/D.total*100));
-  const report={arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
+  let walk=0;if(D.inGeo)for(let i=D.geoIdx+1;i<D.track.length;i++)walk+=hav(D.track[i-1],D.track[i]);
+  const AP=approach(D);
+  const report={wait:AP?AP.wait:null,approachAt:AP?AP.approachAt:null,park:AP&&AP.park?[+AP.park[0].toFixed(6),+AP.park[1].toFixed(6)]:null,geoIn:D.geoAt||null,checkIn:D.checkIn||null,checkDist:D.checkDist,walk:D.inGeo?Math.round(walk):null,arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
   flush(true);pushLive(true);logEvent(arrived?'arrived':'end');
   col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
-  const rows=[['Estado',arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
+  const hmm=ms=>new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  const rows=[['Estado',D.checkIn?`Arribo confirmado en ${D.rep.label||'el punto de reporte'}`:D.inGeo?'Llegó a la zona del cliente, sin confirmar el reporte':D.geoOnly?'Terminada sin llegar a la zona del cliente':arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],
+    ...(D.inGeo?[['Ingreso a la zona',hmm(D.geoAt)],...(AP?[['Esperaste',AP.wait<60000?'menos de 1 min':`${Math.round(AP.wait/60000)} min`],['Saliste hacia el punto',hmm(AP.approachAt)]]:[]),['Reporte',D.checkIn?`${hmm(D.checkIn)} · a ${D.checkDist} m del punto`:'Sin confirmar'],['Caminaste',fmtDist(walk)]]:[]),['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
+  if(D.geoOnly)rows.splice(rows.findIndex(r=>r[0]==='Ruta cubierta'));
   $('sumH').textContent=arrived?'¡Llegaste!':'Ruta terminada';
   $('sumT').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('');
   $('sumN').textContent=navigator.onLine?'El reporte ya se envió al panel de tu empresa.':'Sin internet: el reporte se enviará solo cuando vuelva la conexión.';
+  $('repBox').hidden=true;$('pill').hidden=false;MV.line('walk',[]);
   $('sum').hidden=false;setPill(arrived?'ok':'',arrived?'Llegaste':'Ruta terminada');setSign(arrived?'':'wait',0,arrived?'Llegaste a tu destino':'Ruta terminada');$('sDist').textContent=arrived?'Destino':'—';
 }
 function leaveNav(){if(NAV&&!NAV.done)return;NAV=null;show('sList');}

@@ -40,7 +40,7 @@ th{background:var(--alt);font-weight:800}
 </style>
 </head>
 <body>
-<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.0.</p></header>
+<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.2.</p></header>
 <nav class="toc" aria-label="Contenido"><a href="#acceso">1. Acceso</a><a href="#perfiles">2. Perfiles</a><a href="#vivo">3. En vivo</a><a href="#rutas">4. Rutas</a><a href="#asignar">5. Asignar</a><a href="#historial">6. Historial</a><a href="#usuarios">7. Usuarios</a><a href="#donativo">8. Versión y donativo</a><a href="#cuenta">9. Mi cuenta</a><a href="#problemas">10. Problemas comunes</a></nav>
 <main>
 <p>El panel de control es la parte de Ruta Fija que se usa en la oficina, desde cualquier navegador (Chrome, Edge, Safari). Aquí diseñas las rutas, se las asignas a los operadores y sigues su avance. Los operadores usan otra herramienta: la app para Android, que tiene su propio <a href="manual-operador.html">manual del operador</a>.</p>
@@ -65,7 +65,7 @@ th{background:var(--alt);font-weight:800}
 <h2 id="vivo"><span class="n">3</span>En vivo</h2>
 <p>Es la pestaña inicial. Arriba ves tres indicadores: operadores <b>en ruta</b>, <b>fuera de ruta</b> y rutas <b>terminadas hoy</b>.</p>
 <ul>
-<li>En el mapa, cada operador con una ruta activa aparece con su nombre. El color indica su estado: <span class="dot" style="background:#12a35a"></span> en ruta, <span class="dot" style="background:#d3302f"></span> fuera de ruta, <span class="dot" style="background:#b38a00"></span> yendo al inicio, <span class="dot" style="background:#6b747a"></span> sin señal (más de 3 minutos sin reportar).</li>
+<li>En el mapa, cada operador con una ruta activa aparece con su nombre. El color indica su estado: <span class="dot" style="background:#12a35a"></span> en ruta, <span class="dot" style="background:#d3302f"></span> fuera de ruta, <span class="dot" style="background:#b38a00"></span> yendo al inicio, <span class="dot" style="background:#6a3fc8"></span> en instalaciones del cliente, «Rumbo al cliente» en las geocercas sin ruta, <span class="dot" style="background:#6b747a"></span> sin señal (más de 3 minutos sin reportar).</li>
 <li>En la lista <b>Choferes</b>, pulsa un nombre para ver su ruta del día y su posición.</li>
 <li>La ubicación se actualiza cada 15 segundos aproximadamente.</li>
 <li><b>Alertas recientes</b> muestra cuándo alguien inició, se salió de la ruta, regresó, llegó a una parada o terminó. Cuando un operador se sale de la ruta, además aparece un aviso rojo en la pantalla.</li>
@@ -94,6 +94,20 @@ th{background:var(--alt);font-weight:800}
 <tr><td>Alerta si se desvía más de (0 a 50 m)</td><td>Distancia a la línea de la ruta a partir de la cual el operador está «fuera de ruta».</td><td>10 m en ciudad; 15 a 25 m en carretera o zonas con edificios altos. Con 0 o 5 m puede haber falsas alertas por el margen de error del GPS.</td></tr>
 <tr><td>Terminar al llegar a (5 a 35 m)</td><td>Distancia al destino a la que la ruta se termina sola.</td><td>5 m si el destino es preciso; 20 m si es un patio o centro de distribución grande.</td></tr>
 </tbody></table>
+<h3>Reporte en cliente (geocerca)</h3>
+<p>Úsalo cuando la unidad se queda estacionada y el operador camina a reportarse, por ejemplo a la caseta de vigilancia del cliente.</p>
+<ol><li>En el editor abre <b>Reporte en cliente</b> y marca la casilla.</li>
+<li>Pulsa <span class="k">Marcar punto en el mapa</span> y toca el punto exacto de reporte. También puedes buscarlo y elegir <span class="k">Reporte</span> en el resultado. Aparece un marcador morado <b>R</b> que puedes arrastrar.</li>
+<li>Elige la <b>geocerca del cliente</b> (círculo morado punteado, de 50 a 1000 m): al entrar en ella, la app pasa a <b>modo a pie</b>.</li>
+<li>Elige <b>Confirmar a menos de</b> (de 5 a 50 m): qué tan cerca del punto debe estar el operador para que se active el botón <b>Confirmar arribo</b>.</li></ol>
+<p>Con esta opción la ruta ya no termina sola al llegar al destino: termina cuando el operador confirma su arribo en el punto. Mientras camina, el GPS sigue reportando su ubicación.</p>
+<h3>Geocerca sin ruta</h3>
+<p>Para operadores que ya conocen el camino y solo quieres saber <b>cuándo llegan al cliente, cuánto tiempo esperan y cuándo se reportan</b>:</p>
+<ol><li>En <span class="k">Rutas</span> pulsa <span class="k">Nueva geocerca</span>.</li>
+<li>Ponle nombre (por ejemplo «Reporte en Cliente Norte»), toca en el mapa el punto exacto de reporte y elige el tamaño de la geocerca y el radio para confirmar.</li>
+<li>Guárdala y asígnala como cualquier ruta (en la lista aparece con 📍).</li></ol>
+<p>El operador no recibe indicaciones de camino. La app solo registra su ubicación hasta que entra a la zona del cliente, y ahí lo guía a pie hasta el punto para confirmar su arribo. En el historial verás la <b>hora de ingreso</b>, el <b>tiempo esperando</b> dentro de la zona (y en el mapa, un punto amarillo donde esperó), la <b>hora en que salió hacia el punto</b>, el <b>tiempo caminando</b> y la <b>hora del reporte</b>.</p>
+<div class="tip">Se cuenta como «esperando» cuando el operador pasa 90 segundos o más dentro de la zona sin moverse más de 25 m. El tiempo parado junto a la caseta antes de confirmar no cuenta como espera.</div>
 <h3>Importar una ruta (GPX / KML)</h3>
 <p>Pulsa <span class="k">Importar GPX / KML</span> y elige el archivo. El trazo se conserva tal cual. Para moverlo o agregarle puntos pulsa <span class="k">Convertir en puntos editables</span> (después revisa que siga las calles que quieres).</p>
 <h3>Editar o eliminar</h3>
@@ -107,6 +121,7 @@ th{background:var(--alt);font-weight:800}
 <h2 id="historial"><span class="n">6</span>Historial</h2>
 <ol><li>Elige el rango de fechas y, si quieres, un operador. Pulsa <span class="k">Buscar</span>.</li>
 <li>Toca un recorrido para verlo en el mapa: <b>verde claro</b> es la ruta planeada, <b>azul</b> el recorrido real y los <b>puntos rojos</b> donde se salió de la ruta.</li>
+<li>En rutas con reporte en cliente, también verás la hora de ingreso a la zona del cliente, la hora en que confirmó su arribo (y a cuántos metros del punto), el tiempo que tardó en reportarse y cuánto caminó. En el mapa, los puntos morado y verde marcan dónde entró a la zona y dónde se reportó.</li>
 <li>El reporte muestra: si llegó al destino (o cuántos metros le faltaron), porcentaje de ruta cubierta, distancia recorrida, salidas de ruta (cuántas, minutos fuera y desvío máximo) y tramos saltados.</li></ol>
 <p><span class="k">Exportar CSV</span> descarga la lista para abrirla en Excel. <span class="k">Descargar recorrido GPX</span> guarda el trayecto real para Google Earth u otros programas.</p>
 <div class="tip"><b>Tramo saltado</b>: parte de la ruta que el operador no recorrió porque se salió y regresó más adelante.</div>

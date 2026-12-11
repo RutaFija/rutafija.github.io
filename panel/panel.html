@@ -132,6 +132,11 @@ body.isbase .adm{display:none!important}
 body.expired #tabs button:not([data-t=don]){display:none}
 .endbox{border:3px solid var(--rojo);border-radius:12px;padding:14px;margin-bottom:6px}
 .endbox .plan{color:var(--rojo)}
+.repbox{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--field)}.repbox summary{cursor:pointer;padding:4px 0}
+.repPin span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:3px solid #fff;background:#6a3fc8;color:#fff;font:800 13px Overpass,sans-serif;box-shadow:0 2px 6px #0006}
+.dot.geo{background:#6a3fc8}.tag.geo{background:#e5dcff;color:#3a1f86}.drv.geo span{background:#6a3fc8}
+#editor.geo .ronly,#editor.geo .acts button[data-k=start],#editor.geo .acts button[data-k=end],#editor.geo .acts button[data-k=stop],#editor.geo .acts button[data-k=via]{display:none!important}
+#editor.geo .repbox{border-color:#6a3fc8}
 .code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
@@ -170,23 +175,32 @@ body.expired #tabs button:not([data-t=don]){display:none}
 
     <div class="tp" id="t-routes" hidden>
       <div id="rBrowse">
-        <button class="btn pri full" id="bNew">Nueva ruta</button>
+        <div class="row2"><button class="btn pri" id="bNew">Nueva ruta</button><button class="btn" id="bNewGeo" style="background:#6a3fc8;color:#fff">Nueva geocerca</button></div>
         <ul class="list" id="rList" style="margin-top:8px"></ul>
       </div>
       <div id="editor" hidden>
         <form id="sForm" class="srch"><input id="sQ" placeholder="Buscar dirección, lugar o coordenadas" aria-label="Buscar dirección, lugar o coordenadas" autocomplete="off"><button class="btn sm pri" id="sGo">Buscar</button></form>
         <ul class="list" id="sRes"></ul>
         <p class="note" id="eHint" style="margin-top:6px">Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.</p>
-        <button class="btn sm" id="eConv" hidden>Convertir en puntos editables</button>
-        <label class="f">Nombre de la ruta<input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
-        <div class="row2"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="0">0 m</option><option value="5">5 m</option><option value="10" selected>10 m</option><option value="15">15 m</option><option value="20">20 m</option><option value="25">25 m</option><option value="30">30 m</option><option value="35">35 m</option><option value="40">40 m</option><option value="45">45 m</option><option value="50">50 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
-        <label class="chk"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
-        <ol id="ePts"></ol>
-        <div class="tools">
+        <button class="btn sm ronly" id="eConv" hidden>Convertir en puntos editables</button>
+        <label class="f"><span id="eNameL">Nombre de la ruta</span><input id="eName" maxlength="60" placeholder="Reparto zona norte"></label>
+        <div class="row2 ronly"><label class="f">Alerta si se desvía más de<select id="eTol"><option value="0">0 m</option><option value="5">5 m</option><option value="10" selected>10 m</option><option value="15">15 m</option><option value="20">20 m</option><option value="25">25 m</option><option value="30">30 m</option><option value="35">35 m</option><option value="40">40 m</option><option value="45">45 m</option><option value="50">50 m</option></select></label><label class="f">Terminar al llegar a<select id="eArr"><option value="5" selected>5 m del destino</option><option value="10">10 m</option><option value="20">20 m</option><option value="35">35 m</option></select></label></div>
+        <label class="chk ronly"><input type="checkbox" id="eSnap" checked> Ajustar el trazo a las calles</label>
+        <details id="repBox" class="repbox"><summary><b>Reporte en cliente</b> <span class="note" id="repSum">(opcional)</span></summary>
+          <label class="chk ronly"><input type="checkbox" id="rOn"> Pedir que el operador confirme su arribo caminando hasta un punto exacto (caseta de vigilancia)</label>
+          <div id="rCfg" hidden>
+            <label class="f">Nombre del punto<input id="rLab" maxlength="40" value="Caseta de vigilancia"></label>
+            <div class="row2"><label class="f">Geocerca del cliente<select id="rRad"></select></label><label class="f">Confirmar a menos de<select id="rConf"></select></label></div>
+            <div class="tools"><button type="button" class="btn sm pri" id="rPick">Marcar punto en el mapa</button><button type="button" class="btn sm" id="rClear">Quitar punto</button></div>
+            <p class="note" id="rHint">Pulsa «Marcar punto en el mapa» y toca la caseta. También puedes usar el buscador y elegir «Reporte».</p>
+          </div>
+        </details>
+        <ol id="ePts" class="ronly"></ol>
+        <div class="tools ronly">
           <button class="btn sm" id="eUndo">Deshacer</button><button class="btn sm" id="eClear">Limpiar</button>
           <label class="btn sm file">Importar GPX / KML<input type="file" id="eImp" accept=".gpx,.kml,.geojson,.json"></label>
         </div>
-        <p id="eStats" style="min-height:24px"></p>
+        <p id="eStats" class="ronly" style="min-height:24px"></p>
         <div class="tools"><button class="btn pri" id="eSave" disabled>Guardar ruta</button><button class="btn" id="eCancel">Cancelar</button></div>
       </div>
     </div>
@@ -401,7 +415,7 @@ function tab(t){if(EXPIRED)t='don';cur=t;document.querySelectorAll('#tabs button
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);};
 
 /* ---------- En vivo ---------- */
-const STATUS={ok:'En ruta',off:'Fuera de ruta',wait:'Yendo al inicio',idle:'Sin ruta activa'};
+const STATUS={ok:'En ruta',off:'Fuera de ruta',wait:'Yendo al inicio',geo:'En instalaciones del cliente',go:'Rumbo al cliente',idle:'Sin ruta activa'};
 const liveMk={};
 function renderLive(fit){
   if(!ACC)return;
@@ -417,23 +431,31 @@ function renderLive(fit){
   Object.keys(liveMk).forEach(k=>{if(!seen.has(k)){liveL.removeLayer(liveMk[k]);delete liveMk[k];}});
   if(fit&&cur==='live'){const pts=Object.values(liveMk).map(m=>m.getLatLng());if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:15});}
 }
+function drawRepPt(group,repStr){if(!repStr)return;let R;try{R=JSON.parse(repStr);}catch(_){return;}if(!R||!R.ll)return;
+  L.circle(R.ll,{radius:R.r||200,color:'#6a3fc8',weight:2,dashArray:'6 6',fillColor:'#6a3fc8',fillOpacity:.07,interactive:false}).addTo(group);
+  L.circle(R.ll,{radius:R.c||15,color:'#6a3fc8',weight:2,fillColor:'#6a3fc8',fillOpacity:.35,interactive:false}).addTo(group);
+  L.marker(R.ll,{icon:L.divIcon({className:'repPin',html:'<span>R</span>',iconSize:[30,30],iconAnchor:[15,15]})}).bindTooltip(esc(R.label||'Punto de reporte')).addTo(group);}
 function focusDriver(uid){const l=DATA.live[uid];viewL.clearLayers();
-  const a=DATA.todayAsg.find(x=>x.id===l?.assignmentId);if(a?.route?.g)drawRoute(viewL,dec(a.route.g));
+  const a=DATA.todayAsg.find(x=>x.id===l?.assignmentId);if(a?.route?.g)drawRoute(viewL,dec(a.route.g));drawRepPt(viewL,a?.route?.rep);
+  if(l?.active&&(l.status==='geo'||l.status==='go')&&a?.route?.rep){try{const R=JSON.parse(a.route.rep);map.fitBounds(L.latLngBounds([[l.lat,l.lng],R.ll]).pad(.6),{maxZoom:18});return;}catch(_){}}
   if(l?.active)map.setView([l.lat,l.lng],15);else if(a?.route?.g)map.fitBounds(L.polyline(dec(a.route.g)).getBounds(),{padding:[30,30]});else toast('Ese chofer no tiene ruta activa.');}
 $('liveList').onclick=e=>{const li=e.target.closest('[data-uid]');if(li)focusDriver(li.dataset.uid);};
-const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar'};
-function renderEvents(){$('evList').innerHTML=DATA.events.length?DATA.events.map(e=>`<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'?'ok':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}</div><div class="s">${esc(e.routeName)} · ${e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`).join(''):'<li class="empty">Sin alertas todavía.</li>';}
+const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar',geo_in:'entró a la zona del cliente',checkin:'se reportó en el punto del cliente'};
+function renderEvents(){$('evList').innerHTML=DATA.events.length?DATA.events.map(e=>`<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'||e.type==='checkin'?'ok':e.type==='geo_in'?'geo':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}${e.type==='checkin'&&e.label?` (${esc(e.label)}${e.dist!=null?`, a ${e.dist} m`:''})`:''}</div><div class="s">${esc(e.routeName)} · ${e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`).join(''):'<li class="empty">Sin alertas todavía.</li>';}
 
 /* ---------- Rutas ---------- */
-function renderRoutes(){$('rList').innerHTML=DATA.routes.length?DATA.routes.map(r=>`<li class="item click" data-id="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${fmtDist(r.dist||0)}${r.dur?` · ~${Math.round(r.dur/60)} min`:''} · alerta a ${r.tol} m · llegada a ${r.arr||5} m</div></div><button class="btn sm" data-a="edit">Editar</button><button class="btn sm" data-a="asg">Asignar</button><button class="btn sm" data-a="del" aria-label="Eliminar ruta">×</button></li>`).join(''):'<li class="empty">No hay rutas guardadas.</li>';}
+function repSummary(j){try{const R=JSON.parse(j);return `📍 Geocerca de ${R.r} m · reportarse en ${esc(R.label)} (a menos de ${R.c} m)`;}catch(_){return '📍 Geocerca';}}
+function renderRoutes(){$('rList').innerHTML=DATA.routes.length?DATA.routes.map(r=>`<li class="item click" data-id="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${r.kind==='geo'?repSummary(r.rep):`${fmtDist(r.dist||0)}${r.dur?` · ~${Math.round(r.dur/60)} min`:''} · alerta a ${r.tol} m · llegada a ${r.arr||5} m${r.rep?' · con reporte en cliente':''}`}</div></div><button class="btn sm" data-a="edit">Editar</button><button class="btn sm" data-a="asg">Asignar</button><button class="btn sm" data-a="del" aria-label="Eliminar ruta">×</button></li>`).join(''):'<li class="empty">No hay rutas guardadas.</li>';}
 $('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const r=DATA.routes.find(x=>x.id===li.dataset.id);const a=e.target.dataset.a;
   if(a==='edit')openEditor(r);
   else if(a==='asg'){tab('asg');$('gRoute').value=r.id;}
   else if(a==='del'){if(e.target.dataset.sure){await col('routes').doc(r.id).delete();toast('Ruta eliminada');}else{e.target.dataset.sure=1;e.target.textContent='¿Seguro?';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='×';},3000);}}
-  else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();const C=dec(r.g);drawRoute(viewL,C);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
+  else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();
+    if(r.kind==='geo'){drawRepPt(viewL,r.rep);try{const R=JSON.parse(r.rep);map.fitBounds(L.latLng(R.ll).toBounds(R.r*2.4),{padding:[30,30]});}catch(_){}return;}
+    const C=dec(r.g);drawRoute(viewL,C);drawRepPt(viewL,r.rep);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
 
 /* Editor de ruta */
-const E={id:null,pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false};
+const E={id:null,kind:'route',pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false,rep:null,picking:false};
 const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),
   eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85,interactive:false}).addTo(editL),
   eLine=L.polyline([],{color:'#12a35a',weight:7,bubblingMouseEvents:false}).addTo(editL),
@@ -441,10 +463,18 @@ const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),
 eLine.bindTooltip('Arrastra para agregar un punto de paso',{sticky:true,direction:'top'});
 const HINT='Toca el mapa para marcar inicio (A), puntos de paso y destino (B). Arrastra los puntos para moverlos, o arrastra la línea verde para agregar un punto de paso.';
 $('bNew').onclick=()=>openEditor(null);
-function openEditor(r){Object.assign(E,{id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
+$('bNewGeo').onclick=()=>openEditor(null,'geo');
+function openEditor(r,kind){Object.assign(E,{kind:r?.kind||kind||'route',id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
   if(r&&!E.pts.length){E.imported=dec(r.g);}
   $('eName').value=r?.name||'';$('eTol').value=String(r?.tol??10);$('eArr').value=String(r?.arr||5);
+  loadRep(r?.rep?JSON.parse(r.rep):null);
   $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';editL.addTo(map);
+  const geo=E.kind==='geo';$('editor').classList.toggle('geo',geo);$('eSave').textContent=geo?'Guardar geocerca':'Guardar ruta';
+  $('eName').placeholder=geo?'Ej. Reporte en Cliente Norte':'Reparto zona norte';$('eNameL').textContent=geo?'Nombre de la geocerca':'Nombre de la ruta';
+  if(geo){E.pts=[];E.imported=null;eCas.setLatLngs([]);eLine.setLatLngs([]);turnsL.clearLayers();markers.clearLayers();$('ePts').innerHTML='';
+    $('rOn').checked=true;$('rCfg').hidden=false;$('repBox').open=true;drawRep();
+    $('eHint').textContent='Geocerca sin ruta: el operador va por su camino. Toca el mapa (o usa el buscador → Reporte) para marcar el punto exacto donde se reporta. La app medirá cuándo entra a la zona, cuánto espera y cuándo camina a reportarse.';
+    $('eSave').disabled=!E.rep;if(E.rep)map.fitBounds(L.latLng(E.rep.ll).toBounds(E.rep.r*2.4),{padding:[30,30]});return;}
   setHint();renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
 function setHint(){$('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Para moverla o agregarle puntos, pulsa «Convertir en puntos editables».':HINT;$('eConv').hidden=!E.imported;}
 function closeEditor(){$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
@@ -464,7 +494,8 @@ if(E.imported){toast('Primero pulsa «Convertir en puntos editables».',true);re
   else if(kind==='end'){if(P.length>=2)P[P.length-1]=pt;else if(P.length===1&&!E.destOnly)P.push(pt);else{E.pts=[pt];E.destOnly=true;toast('Destino marcado. Ahora marca el origen.');}}
   else{if(P.length<2){toast('Primero marca origen y destino.',true);E.hist.pop();return;}P.splice(insertIndex(pt.ll),0,pt);}
   changed();}
-map.on('click',e=>{if($('editor').hidden||cur!=='routes'||Date.now()-(drag.t||0)<400)return;if(E.imported){toast('Hay una ruta importada. Pulsa «Convertir en puntos editables» o Limpiar.');return;}
+map.on('click',e=>{if($('editor').hidden||cur!=='routes'||Date.now()-(drag.t||0)<400)return;
+  if(E.picking||E.kind==='geo'){setRep([e.latlng.lat,e.latlng.lng]);return;}if(E.imported){toast('Hay una ruta importada. Pulsa «Convertir en puntos editables» o Limpiar.');return;}
   const ll=[e.latlng.lat,e.latlng.lng];addPoint(E.destOnly?'start':E.pts.length<2?(E.pts.length?'end':'start'):'end-push',ll);});
 /* Arrastrar la línea para crear un punto de paso */
 const drag={};
@@ -484,6 +515,28 @@ $('ePts').onclick=e=>{const li=e.target.closest('li');if(!li)return;const i=+li.
   if(e.target.classList.contains('x')){snap();E.pts.splice(i,1);if(!E.pts.length)E.destOnly=false;changed();}
   else if(e.target.dataset.m){const j=i+(+e.target.dataset.m);if(j<0||j>=E.pts.length)return;snap();[E.pts[i],E.pts[j]]=[E.pts[j],E.pts[i]];changed();}};
 $('eUndo').onclick=()=>{const h=E.hist.pop();if(!h){toast('No hay cambios que deshacer.');return;}const o=JSON.parse(h);E.pts=o.pts;E.destOnly=o.destOnly;changed();};
+/* Reporte en cliente: geocerca + punto exacto de reporte */
+const repL=L.layerGroup().addTo(editL);
+[50,100,150,200,300,500,800,1000].forEach(v=>$('rRad').insertAdjacentHTML('beforeend',`<option value="${v}"${v===200?' selected':''}>${v} m alrededor</option>`));
+[5,10,15,20,30,50].forEach(v=>$('rConf').insertAdjacentHTML('beforeend',`<option value="${v}"${v===15?' selected':''}>${v} m del punto</option>`));
+function loadRep(rep){E.picking=false;$('rPick').textContent='Marcar punto en el mapa';
+  if(rep&&rep.ll){E.rep={ll:rep.ll,r:rep.r||200,c:rep.c||15,label:rep.label||'Caseta de vigilancia'};$('rOn').checked=true;$('rRad').value=String(E.rep.r);$('rConf').value=String(E.rep.c);$('rLab').value=E.rep.label;$('repBox').open=true;}
+  else{E.rep=null;$('rOn').checked=false;$('repBox').open=false;$('rLab').value='Caseta de vigilancia';$('rRad').value='200';$('rConf').value='15';}
+  $('rCfg').hidden=!$('rOn').checked;drawRep();}
+function setRep(ll){E.rep={ll:r6(ll),r:+$('rRad').value,c:+$('rConf').value,label:$('rLab').value.trim()||'Caseta de vigilancia'};
+  $('rOn').checked=true;$('rCfg').hidden=false;$('repBox').open=true;E.picking=false;$('rPick').textContent='Marcar punto en el mapa';drawRep();
+  if(E.pts.length>=2&&hav(E.pts[E.pts.length-1].ll,E.rep.ll)>E.rep.r)toast('Ojo: el destino (B) queda fuera de la geocerca. La app pasará a modo «a pie» al entrar a la geocerca o al llegar al destino.',true,8000);}
+function drawRep(){repL.clearLayers();if(E.kind==='geo')$('eSave').disabled=!E.rep;const R=E.rep;$('repSum').textContent=R&&$('rOn').checked?`· ${R.label}, geocerca ${R.r} m`:'(opcional)';
+  if(!R||!$('rOn').checked)return;
+  L.circle(R.ll,{radius:R.r,color:'#6a3fc8',weight:2,dashArray:'6 6',fillColor:'#6a3fc8',fillOpacity:.08,interactive:false}).addTo(repL);
+  L.circle(R.ll,{radius:R.c,color:'#6a3fc8',weight:2,fillColor:'#6a3fc8',fillOpacity:.35,interactive:false}).addTo(repL);
+  const m=L.marker(R.ll,{draggable:true,icon:L.divIcon({className:'repPin',html:'<span>R</span>',iconSize:[30,30],iconAnchor:[15,15]})}).bindTooltip(esc(R.label)).addTo(repL);
+  m.on('dragend',()=>{const ll=m.getLatLng();R.ll=r6([ll.lat,ll.lng]);drawRep();});}
+$('rOn').onchange=()=>{$('rCfg').hidden=!$('rOn').checked;drawRep();};
+['rRad','rConf'].forEach(id=>$(id).onchange=()=>{if(E.rep){E.rep.r=+$('rRad').value;E.rep.c=+$('rConf').value;drawRep();}});
+$('rLab').oninput=()=>{if(E.rep){E.rep.label=$('rLab').value.trim()||'Caseta de vigilancia';drawRep();}};
+$('rPick').onclick=()=>{E.picking=!E.picking;$('rPick').textContent=E.picking?'Toca la caseta en el mapa…':'Marcar punto en el mapa';if(E.picking)toast('Toca en el mapa el punto exacto donde se reporta el operador.');};
+$('rClear').onclick=()=>{E.rep=null;drawRep();};
 $('eClear').onclick=()=>{snap();E.pts=[];E.imported=null;E.destOnly=false;setHint();changed();};
 $('eConv').onclick=()=>{const imp=E.imported;if(!imp)return;let tol=25,s2=simplify(imp,tol);while(s2.length>25){tol*=1.6;s2=simplify(imp,tol);}
   snap();E.pts=s2.map((ll,i)=>({ll:r6(ll),stop:false,label:''}));E.imported=null;$('eSnap').checked=true;setHint();changed();
@@ -493,7 +546,7 @@ function parseCoords(q){let m=q.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||q.match(
   if(!m)return null;let a=+m[1],b=+m[2];if(Math.abs(a)>90&&Math.abs(b)<=90)[a,b]=[b,a];if(Math.abs(a)>90||Math.abs(b)>180)return null;return [a,b];}
 let sResults=[];
 function showResults(list){sResults=list;sMark.clearLayers();
-  $('sRes').innerHTML=list.length?list.map((r,i)=>`<li class="item" data-i="${i}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="acts"><button class="btn sm pri" data-k="start">Origen</button><button class="btn sm pri" data-k="end">Destino</button><button class="btn sm" data-k="stop">Parada</button><button class="btn sm" data-k="via">Pasar por</button><button class="btn sm" data-k="see">Ver</button></div></div></li>`).join(''):'<li class="empty">Sin resultados. Prueba con calle, número y ciudad, o con coordenadas.</li>';
+  $('sRes').innerHTML=list.length?list.map((r,i)=>`<li class="item" data-i="${i}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="acts"><button class="btn sm pri" data-k="start">Origen</button><button class="btn sm pri" data-k="end">Destino</button><button class="btn sm" data-k="stop">Parada</button><button class="btn sm" data-k="via">Pasar por</button><button class="btn sm" data-k="rep">Reporte</button><button class="btn sm" data-k="see">Ver</button></div></div></li>`).join(''):'<li class="empty">Sin resultados. Prueba con calle, número y ciudad, o con coordenadas.</li>';
   list.forEach((r,i)=>L.circleMarker(r.ll,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip(esc(r.name.split(',')[0])).addTo(sMark).on('click',ev=>{L.DomEvent.stop(ev);document.querySelector(`#sRes [data-i="${i}"]`)?.scrollIntoView({block:'nearest'});}));
   if(list.length===1)map.setView(list[0].ll,Math.max(map.getZoom(),16));else if(list.length)map.fitBounds(L.latLngBounds(list.map(r=>r.ll)).pad(.3),{maxZoom:16});}
 $('sForm').onsubmit=async e=>{e.preventDefault();const q=$('sQ').value.trim();if(!q)return;
@@ -507,6 +560,7 @@ $('sForm').onsubmit=async e=>{e.preventDefault();const q=$('sQ').value.trim();if
   $('sGo').disabled=false;};
 $('sRes').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const r=sResults[+b.closest('[data-i]').dataset.i];const k=b.dataset.k;
   if(k==='see'){map.setView(r.ll,17);return;}
+  if(k==='rep'){setRep(r.ll);sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';return;}
   addPoint(k,r.ll,r.label);if(!(k!=='start'&&k!=='end'&&E.pts.length<2)){sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';}};
 $('eSnap').onchange=()=>recompute();
 $('eImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -529,17 +583,21 @@ async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],
   $('eStats').innerHTML=E.coords.length>1?`<b>${fmtDist(tot)}</b>${E.dur?` · ~${Math.round(E.dur/60)} min sin tráfico`:''} · ${E.man.length-1} indicaciones`:(E.pts.length===1?'Marca al menos otro punto.':'');
   $('eSave').disabled=E.coords.length<2;}
 $('eSave').onclick=async()=>{
-  const name=$('eName').value.trim();if(!name){toast('Ponle nombre a la ruta.',true);$('eName').focus();return;}
+  const name=$('eName').value.trim();if(!name){toast(E.kind==='geo'?'Ponle nombre a la geocerca.':'Ponle nombre a la ruta.',true);$('eName').focus();return;}
+  if(E.kind==='geo'){if(!E.rep){toast('Marca el punto de reporte en el mapa.',true);return;}
+    const doc={kind:'geo',name,rep:JSON.stringify(E.rep),g:'',m:'[]',s:'[]',pts:'',dest:'',tol:0,arr:0,dur:0,dist:0,updatedAt:ST()};$('eSave').disabled=true;
+    try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Geocerca guardada');closeEditor();}catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}return;}
   let from=0;const stops=[];
   E.pts.forEach((p,i)=>{if(i>0&&i<E.pts.length-1&&p.stop){const k=nearestIdx(E.coords,p.ll,from);from=k;stops.push([k,p.label.trim()||`Parada ${stops.length+1}`]);}});
-  const doc={name,tol:+$('eTol').value,arr:+$('eArr').value,g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
+  if($('rOn').checked&&!E.rep){toast('Marca el punto de reporte o desactiva «Reporte en cliente».',true);return;}
+  const doc={name,tol:+$('eTol').value,arr:+$('eArr').value,rep:$('rOn').checked&&E.rep?JSON.stringify(E.rep):'',g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
   $('eSave').disabled=true;
   try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');closeEditor();}
   catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}};
 
 /* ---------- Asignar ---------- */
 function fillSelects(){
-  const rs=DATA.routes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${fmtDist(r.dist||0)}</option>`).join('');
+  const rs=DATA.routes.map(r=>`<option value="${esc(r.id)}">${r.kind==='geo'?'📍 ':''}${esc(r.name)} · ${r.kind==='geo'?'geocerca':fmtDist(r.dist||0)}</option>`).join('');
   const ds=DATA.drivers.filter(d=>d.active!==false).map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
   const keep=(id,html,ph)=>{const v=$(id).value;$(id).innerHTML=html||`<option value="">${ph}</option>`;if(v)$(id).value=v;};
   keep('gRoute',rs,'Primero crea una ruta');keep('gDrv',ds,'Primero acepta operadores en Usuarios');
@@ -550,7 +608,7 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   if(!r||!d){toast('Elige ruta y chofer.',true);return;}
   $('gGo').disabled=true;
   try{await col('assignments').add({routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
-      route:{n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
+      route:{k:r.kind||'route',n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,rep:r.rep||'',d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
     toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
   catch(er){toast(errMsg(er),true);}
   $('gGo').disabled=false;};
@@ -577,15 +635,25 @@ $('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)retur
   const pts=await col(`assignments/${a.id}/points`).orderBy('seq').get();const T=[];pts.forEach(d=>{const p=d.data().p||[];for(let i=0;i+2<p.length;i+=3)T.push([p[i],p[i+1],p[i+2]*1000]);});
   if(T.length>1)L.polyline(T.map(p=>[p[0],p[1]]),{color:'#1a73e8',weight:4,opacity:.9}).addTo(viewL);
   const ev=await col('events').where('assignmentId','==',a.id).get();
-  ev.forEach(d=>{const x=d.data();if(x.type==='off'&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:'#d3302f',fillOpacity:1}).bindTooltip(`Salió de ruta ${hm(x.ts)}`).addTo(viewL);});
-  map.fitBounds(L.polyline(C.concat(T.map(p=>[p[0],p[1]]))).getBounds(),{padding:[30,30]});
+  drawRepPt(viewL,a.route.rep);
+  ev.forEach(d=>{const x=d.data();
+    if((x.type==='geo_in'||x.type==='checkin')&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:x.type==='checkin'?'#12a35a':'#6a3fc8',fillOpacity:1}).bindTooltip(`${x.type==='checkin'?'Se reportó':'Entró a la zona del cliente'} ${hm(x.ts)}`).addTo(viewL);
+    if(x.type==='off'&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:'#d3302f',fillOpacity:1}).bindTooltip(`Salió de ruta ${hm(x.ts)}`).addTo(viewL);});
+  let RP=null;try{RP=a.route.rep?JSON.parse(a.route.rep):null;}catch(_){}
+  const allPts=C.concat(T.map(p=>[p[0],p[1]]),RP?[RP.ll]:[]);if(allPts.length)map.fitBounds(L.latLngBounds(allPts).pad(.1),{maxZoom:18});
+  if(r.park)L.circleMarker(r.park,{radius:8,color:'#fff',weight:2,fillColor:'#b38a00',fillOpacity:1}).bindTooltip('Dónde esperó').addTo(viewL);
   const r=a.report||{};
-  const rows=[['Estado',a.status==='done'?(r.arrived?'Llegó al destino':`Terminada antes de llegar${r.left!=null?` (faltaban ${r.left} m)`:''}`):a.status==='active'?'En curso':'Pendiente'],['Inicio',hm(a.startedAt)],['Fin',hm(a.endedAt)],['Ruta cubierta',r.pct!=null?`${r.pct}% de ${fmtDist(a.route.dist||0)}`:'—'],['Distancia recorrida',r.driven!=null?fmtDist(r.driven):'—'],['Salidas de ruta',r.offCount?`${r.offCount} · ${r.offMin} min fuera · máx. ${fmtDist(r.maxDev||0)}`:r.offCount===0?'Ninguna':'—'],['Tramos saltados',r.skipped?fmtDist(r.skipped):r.offCount!=null?'Ninguno':'—']];
-  $('hDetail').innerHTML=`<div class="detail"><b>${esc(a.routeName)} · ${esc(a.driverName)}</b><table>${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join('')}</table><p class="note">Verde claro: ruta planeada. Azul: recorrido real. Rojo: salidas de ruta.</p>${T.length>1?'<button class="btn sm" id="hGpx">Descargar recorrido GPX</button>':''}</div>`;
+  const rows=[['Estado',a.status==='done'?(r.checkIn?'Arribo confirmado en el punto':r.geoIn?'Llegó a la zona, sin confirmar reporte':r.arrived?'Llegó al destino':`Terminada antes de llegar${r.left!=null?` (faltaban ${r.left} m)`:''}`):a.status==='active'?'En curso':'Pendiente'],['Inicio',hm(a.startedAt)],['Fin',hm(a.endedAt)],['Ruta cubierta',r.pct!=null?`${r.pct}% de ${fmtDist(a.route.dist||0)}`:'—'],['Distancia recorrida',r.driven!=null?fmtDist(r.driven):'—'],['Salidas de ruta',r.offCount?`${r.offCount} · ${r.offMin} min fuera · máx. ${fmtDist(r.maxDev||0)}`:r.offCount===0?'Ninguna':'—'],['Tramos saltados',r.skipped?fmtDist(r.skipped):r.offCount!=null?'Ninguno':'—']];
+  const tm=ms=>ms?new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—';
+  const mins=ms=>ms==null?'—':ms<60000?'menos de 1 min':`${Math.round(ms/60000)} min`;
+  if(a.route.k==='geo')rows.splice(3,rows.length-3);
+  if(a.route.rep){rows.push(['Ingreso a zona del cliente',tm(r.geoIn)],['Tiempo esperando en la zona',r.geoIn&&r.checkIn?mins(r.wait):'—'],['Salió hacia el punto',r.approachAt?tm(r.approachAt):'—'],['Tiempo caminando al punto',r.checkIn&&r.approachAt?mins(r.checkIn-r.approachAt):'—'],['Reporte en punto del cliente',r.checkIn?`${tm(r.checkIn)} (a ${r.checkDist} m del punto)`:'No se reportó'],
+    ['Tiempo para reportarse',r.geoIn&&r.checkIn?`${Math.max(1,Math.round((r.checkIn-r.geoIn)/60000))} min`:'—'],['Distancia dentro de la zona',r.walk!=null?fmtDist(r.walk):'—']);}
+  $('hDetail').innerHTML=`<div class="detail"><b>${esc(a.routeName)} · ${esc(a.driverName)}</b><table>${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join('')}</table><p class="note">Verde claro: ruta planeada. Azul: recorrido real. Rojo: salidas de ruta. Morado: zona y punto de reporte del cliente. Amarillo: dónde esperó.</p>${T.length>1?'<button class="btn sm" id="hGpx">Descargar recorrido GPX</button>':''}</div>`;
   if(T.length>1)$('hGpx').onclick=()=>download(`${slug(a.routeName)}-${a.date}-${slug(a.driverName)}.gpx`,gpx(`${a.routeName} ${a.date}`,T),'application/gpx+xml');};
 $('hCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const head=['Fecha','Ruta','Chofer','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)'];
-  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):''];});
+  const head=['Fecha','Ruta','Chofer','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)','Ingreso zona cliente','Reporte en punto','Min para reportarse','Distancia al punto (m)','Min esperando','Salió hacia el punto','Min caminando'];
+  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):'',r.geoIn?new Date(r.geoIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.checkIn?new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.geoIn&&r.checkIn?Math.max(1,Math.round((r.checkIn-r.geoIn)/60000)):'',r.checkDist??'',r.wait!=null?Math.round(r.wait/60000):'',r.approachAt?new Date(r.approachAt).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.approachAt&&r.checkIn?Math.round((r.checkIn-r.approachAt)/60000):''];});
   download(`recorridos-${$('hFrom').value}-a-${$('hTo').value}.csv`,'﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\n'),'text/csv');};
 
 /* ---------- Choferes ---------- */
