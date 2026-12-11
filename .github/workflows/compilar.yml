@@ -84,6 +84,7 @@ jobs:
         run: |
           mkdir -p sitio
           cp panel/*.html comun/config.js comun/geo.js comun/cuenta.js sitio/
+          cp -r panel/img sitio/
           echo "window.CONFIG.siteUrl='$SITE_URL';" >> sitio/config.js
           cp app/android/app/build/outputs/apk/debug/app-debug.apk sitio/RutaFija.apk
 
