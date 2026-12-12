@@ -372,6 +372,7 @@ $('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo
         try{user=(await auth.signInWithEmailAndPassword(mail,pass)).user;}catch(_){throw {message:'Ese correo ya tiene cuenta y la contraseña no coincide. Usa «Olvidé mi contraseña».'};}
         const cur=await db.doc('users/'+user.uid).get();
         if(cur.exists&&(cur.data().status||'active')==='active'){await auth.signOut();throw {message:'Ese correo ya pertenece a una empresa activa. Usa «Entrar».'};}
+        if(cur.exists&&cur.data().role==='driver'){await auth.signOut();throw {message:'Ese correo está registrado como operador y solo puede usarse como operador. Usa otro correo para crear la empresa.'};}
         if(cur.exists)await db.doc('users/'+user.uid).delete();}
       await createCompany(user.uid,mail,comp,name);registering=false;boot(user);}
     else if(mode==='join'){const code=$('aCode').value.trim().toUpperCase(),name=$('aName').value.trim();
@@ -893,7 +894,8 @@ function renderDrivers(){
   const pend=us.filter(u=>u.st==='pending');
   $('reqN').hidden=!pend.length;$('reqN').textContent=pend.length;
   $('reqBox').hidden=!pend.length;$('baseNote').hidden=isA;
-  const sel=(u,a)=>`<select class="role" data-a="${a}" aria-label="Perfil de ${esc(u.name)}">${['driver','base','admin'].map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE[r]}</option>`).join('')}</select>`;
+  /* Un operador siempre es operador; un usuario de panel solo alterna entre Administrador y Base */
+  const sel=(u,a)=>u.role==='driver'?`<span class="tag">Operador</span>`:`<select class="role" data-a="${a}" aria-label="Perfil de ${esc(u.name)}">${['base','admin'].map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE[r]}</option>`).join('')}</select>`;
   $('uPend').innerHTML=pend.map(u=>uRow(u,!isA?'<span class="tag pending">Pendiente</span>':`${sel(u,'pick')}<button class="btn sm pri" data-a="ok">Aceptar</button><button class="btn sm" data-a="no">Negar</button>`)).join('');
   const act=(u)=>!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`${sel(u,'role')}<button class="btn sm" data-a="rm">Quitar</button>`;
   $('uStaff').innerHTML=us.filter(u=>u.st==='active'&&u.role!=='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">—</li>';
@@ -907,12 +909,13 @@ function renderDrivers(){
 $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||U.role!=='admin')return;
   const u=DATA.users.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!u||u.id===U.uid)return;const a=b.dataset.a;
   if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
-  const role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;
+  let role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;if(u.role==='driver')role='driver';else if(role==='driver')role='base';
   const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
   try{if(!await setUser(u,upd))return;toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
 $('t-drv').addEventListener('change',async e=>{const da=e.target.dataset.a;if((da==='dop'||da==='dunit')&&U.role==='admin'){const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
   try{await db.doc('users/'+u.id).update({[da==='dop'?'op':'unit']:e.target.value});toast(`${u.name}: ${da==='dop'?'operación':'unidad'} actualizada`);}catch(er){toast(errMsg(er),true);}return;}
   if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
+  if(u.role==='driver'||e.target.value==='driver'){toast('Un operador no puede cambiar a perfil de panel, ni al revés.',true);e.target.value=u.role;return;}
   try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
 /* Versión de prueba: 1 usuario de panel (el creador) y 1 operador activo */
 async function setUser(u,upd){
