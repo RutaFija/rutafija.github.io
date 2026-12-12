@@ -452,7 +452,7 @@ function startData(){
     if(!firstU&&U.role==='admin')s.docChanges().forEach(ch=>{const x=ch.doc.data();if(ch.type==='added'&&x.status==='pending')toast(`${x.name} pidió acceso como ${x.role==='driver'?'operador':'usuario del panel'}. Revísalo en Usuarios.`,true,8000);});
     firstU=false;renderDrivers();fillSelects();renderLive();},e=>toast(errMsg(e),true)));
   unsubs.push(col('routes').onSnapshot(s=>{DATA.routes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));renderRoutes();fillSelects();}));
-  unsubs.push(col('live').onSnapshot(s=>{s.docs.forEach(d=>DATA.live[d.id]=d.data());renderLive();}));
+  unsubs.push(col('live').onSnapshot(s=>{s.docs.forEach(d=>DATA.live[d.id]=d.data());renderLive();renderEvents();}));
   let first=true;
   unsubs.push(col('events').orderBy('ts','desc').limit(40).onSnapshot(s=>{
     if(!first)s.docChanges().forEach(ch=>{const e=ch.doc.data();if(ch.type==='added'&&e.type==='off')toast(`${e.driverName}: salió de la ruta «${e.routeName}»`,true,8000);if(ch.type==='added'&&e.type==='arrived')toast(`${e.driverName} terminó «${e.routeName}»`);});
@@ -508,7 +508,21 @@ function focusDriver(uid){const l=DATA.live[uid];viewL.clearLayers();
   if(l?.active)map.setView([l.lat,l.lng],15);else if(a?.route?.g)map.fitBounds(L.polyline(dec(a.route.g)).getBounds(),{padding:[30,30]});else toast('Ese chofer no tiene ruta activa.');}
 $('liveList').onclick=e=>{const li=e.target.closest('[data-uid]');if(li)focusDriver(li.dataset.uid);};
 const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar',geo_in:'entró a la zona del cliente',checkin:'se reportó en el punto del cliente'};
-function renderEvents(){$('evList').innerHTML=DATA.events.length?DATA.events.map(e=>`<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'||e.type==='checkin'?'ok':e.type==='geo_in'?'geo':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}${e.type==='checkin'&&e.label?` (${esc(e.label)}${e.dist!=null?`, a ${e.dist} m`:''})`:''}</div><div class="s">${esc(e.routeName)} · ${e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`).join(''):'<li class="empty">Sin alertas todavía.</li>';}
+function evLi(e,showRoute=true){return `<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'||e.type==='checkin'?'ok':e.type==='geo_in'?'geo':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}${e.type==='checkin'&&e.label?` (${esc(e.label)}${e.dist!=null?`, a ${e.dist} m`:''})`:''}</div><div class="s">${showRoute?esc(e.routeName)+' · ':''}${evT(e)}</div></div></li>`;}
+function evT(e){return e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
+/* Alertas agrupadas por recorrido: los que siguen en curso se ven abiertos; los terminados se comprimen en una línea. */
+function evActive(g){if(g.some(e=>e.type==='arrived'||e.type==='end'))return false;const L=DATA.live[g[0].driverUid];
+  return !!(L&&L.assignmentId===g[0].assignmentId&&L.active!==false&&L.ts&&Date.now()-L.ts.toMillis()<3*3600e3);}
+function renderEvents(){if(!DATA.events.length){$('evList').innerHTML='<li class="empty">Sin alertas todavía.</li>';return;}
+  const G=new Map();DATA.events.forEach(e=>{const k=e.assignmentId||('x'+(e.driverUid||''));if(!G.has(k))G.set(k,[]);G.get(k).push(e);});
+  const act=[],done=[];G.forEach(g=>(evActive(g)?act:done).push(g));
+  let h=act.map(g=>g.map(e=>evLi(e)).join('')).join('');
+  if(done.length)h+=`<li class="grp"><details><summary class="note" style="font-size:14px">Recorridos terminados (${done.length})</summary><ul class="list">${done.map(g=>{const e=g[0],off=g.filter(x=>x.type==='off').length,fin=g.find(x=>x.type==='arrived'||x.type==='end');
+    return `<li class="grp"><details><summary><span class="dot ${off?'off':'ok'}" style="display:inline-block;vertical-align:middle;margin-right:8px"></span><b>${esc(e.driverName)}</b> · ${esc(e.routeName)} <span class="note">· ${fin?(fin.type==='arrived'?'llegó':'terminó antes')+' '+evT(fin):'sin cierre · '+evT(e)}${off?` · ${off} salida${off>1?'s':''} de ruta`:''}</span></summary><ul class="list">${g.map(x=>evLi(x,false)).join('')}</ul></details></li>`;}).join('')}</ul></details></li>`;
+  const open=new Set([...$('evList').querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent.replace(/\(\d+\)/,'')));
+  $('evList').innerHTML=h||'<li class="empty">Sin alertas todavía.</li>';
+  $('evList').querySelectorAll('details').forEach(d=>{if(open.has(d.querySelector('summary').textContent.replace(/\(\d+\)/,'')))d.open=true;});
+  if(!act.length)$('evList').insertAdjacentHTML('afterbegin','<li class="empty">Ningún recorrido en curso.</li>');}
 
 /* ---------- Rutas ---------- */
 function repSummary(j){try{const R=JSON.parse(j);return `📍 Geocerca de ${R.r} m · reportarse en ${esc(R.label)} (a menos de ${R.c} m)`;}catch(_){return '📍 Geocerca';}}
