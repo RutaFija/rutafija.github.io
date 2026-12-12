@@ -73,7 +73,7 @@ jobs:
           # Firma fija: así los choferes pueden actualizar la app sin desinstalarla.
           mkdir -p ~/.android
           # Si existe el secreto KEYSTORE_B64 se usa esa llave privada; si no, la del repositorio.
-          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; else cp ../firma.keystore ~/.android/debug.keystore; fi
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; elif [ -f ../firma.keystore ]; then cp ../firma.keystore ~/.android/debug.keystore; else echo "::error::Falta el secreto KEYSTORE_B64 (llave de firma). Agrégalo en Settings > Secrets and variables > Actions."; exit 1; fi
           chmod +x gradlew
           # Si el servidor de librerías está saturado (error 429), espera y reintenta hasta 3 veces.
           for intento in 1 2 3; do
