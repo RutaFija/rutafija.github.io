@@ -3,6 +3,8 @@
   "appName": "Ruta Fija",
   "webDir": "www",
   "android": {
-    "useLegacyBridge": true
+    "useLegacyBridge": true,
+    "webContentsDebuggingEnabled": false,
+    "allowMixedContent": false
   }
 }

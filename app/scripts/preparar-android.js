@@ -20,6 +20,9 @@ const add = perms.filter(p => !m.includes(`"${p}"`)).map(p => `    <uses-permiss
 const queries = m.includes('TTS_SERVICE') ? '' :
   '    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n';
 m = m.replace('<application', `${add}\n${queries}    <application`);
+// Seguridad: no permitir respaldos de los datos de la app (sesión) ni tráfico sin cifrar.
+m = m.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
+if (!m.includes('android:usesCleartextTraffic')) m = m.replace('<application', '<application android:usesCleartextTraffic="false"');
 fs.writeFileSync(manifestPath, m);
 
 const stringsPath = path.join(base, 'res', 'values', 'strings.xml');

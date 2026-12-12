@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
 <meta name="theme-color" content="#0a6b3c">
@@ -25,6 +27,7 @@ button:disabled{opacity:.5}
 .ok{background:#cdeedb;color:#064a28;padding:14px;border-radius:10px;font-weight:700}
 a{color:var(--verde);font-weight:600}
 </style>
+<script>if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.style.display="none";}}</script>
 </head>
 <body>
 <div class="c">
@@ -42,9 +45,9 @@ a{color:var(--verde);font-weight:600}
   </div>
   <p class="ok" id="done" hidden>Tu cuenta se eliminó. Ya puedes desinstalar la app.</p>
 </div>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="cuenta.js"></script>
 <script>

@@ -2,13 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
 <meta name="theme-color" content="#0a6b3c">
 <title>Ruta Fija · Panel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 /* VOICE: centro de despacho, sobrio y rápido de leer
    IDEA: señalamiento vial: placa verde con borde blanco, franja amarilla de carril
@@ -34,6 +36,7 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
 #toast.on{opacity:1}#toast.alert{border-left-color:var(--rojo)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.style.display="none";}}</script>
 </head>
 <body>
 
@@ -289,6 +292,7 @@ body.expired #tabs button:not([data-t=don]){display:none}
       <h3>Panel: administradores y base</h3><ul class="list ulist" id="uStaff"></ul>
       <h3>Operadores</h3><ul class="list ulist" id="uDrv"></ul>
       <details id="uOldBox" hidden><summary class="note" style="cursor:pointer;margin-top:16px">Quitados y rechazados</summary><ul class="list ulist" id="uOld"></ul></details>
+      <details id="audBox" class="repbox" hidden><summary><b>Bitácora de cambios</b> <span class="note">(quién hizo qué en el panel)</span></summary><ul class="list" id="audList"></ul></details>
       <h3>Código de la empresa</h3>
       <div class="code" id="dCode">—</div>
       <div class="tools"><button class="btn sm" id="dCopy">Copiar</button><button class="btn sm adm" id="dNew">Generar código nuevo</button></div>
@@ -311,10 +315,10 @@ body.expired #tabs button:not([data-t=don]){display:none}
 </div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="geo.js"></script>
 <script src="cuenta.js"></script>
@@ -455,7 +459,7 @@ function startData(){
     first=false;DATA.events=s.docs.map(d=>d.data());renderEvents();checkPending();}));
   unsubs.push(col('assignments').where('date','==',today()).onSnapshot(s=>{DATA.todayAsg=s.docs.map(d=>({id:d.id,...d.data()}));renderLive();}));
   unsubs.push(col('assignments').where('sharePending','==',true).onSnapshot(s=>{PEND=s.docs.map(d=>({id:d.id,...d.data()}));checkPending();},()=>{}));
-  loadInvite();
+  loadInvite();loadAudit();
   setInterval(renderLive,30000);
 }
 
@@ -512,7 +516,7 @@ function renderRoutes(){$('rList').innerHTML=DATA.routes.length?DATA.routes.map(
 $('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const r=DATA.routes.find(x=>x.id===li.dataset.id);const a=e.target.dataset.a;
   if(a==='edit')openEditor(r);
   else if(a==='asg'){tab('asg');$('gRoute').value=r.id;}
-  else if(a==='del'){if(e.target.dataset.sure){await col('routes').doc(r.id).delete();toast('Ruta eliminada');}else{e.target.dataset.sure=1;e.target.textContent='¿Seguro?';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='×';},3000);}}
+  else if(a==='del'){if(e.target.dataset.sure){await col('routes').doc(r.id).delete();toast('Ruta eliminada');audit('route_del',r.name);}else{e.target.dataset.sure=1;e.target.textContent='¿Seguro?';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='×';},3000);}}
   else{document.querySelectorAll('#rList .item').forEach(x=>x.classList.toggle('sel',x===li));viewL.clearLayers();
     if(r.kind==='geo'){drawRepPt(viewL,r.rep);try{const R=JSON.parse(r.rep);map.fitBounds(L.latLng(R.ll).toBounds(R.r*2.4),{padding:[30,30]});}catch(_){}return;}
     const C=dec(r.g);drawRoute(viewL,C);drawRepPt(viewL,r.rep);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
@@ -649,13 +653,13 @@ $('eSave').onclick=async()=>{
   const name=$('eName').value.trim();if(!name){toast(E.kind==='geo'?'Ponle nombre a la geocerca.':'Ponle nombre a la ruta.',true);$('eName').focus();return;}
   if(E.kind==='geo'){if(!E.rep){toast('Marca el punto de reporte en el mapa.',true);return;}
     const doc={kind:'geo',name,rep:JSON.stringify(E.rep),g:'',m:'[]',s:'[]',pts:'',dest:'',tol:0,arr:0,dur:0,dist:0,updatedAt:ST()};$('eSave').disabled=true;
-    try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Geocerca guardada');closeEditor();}catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}return;}
+    try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Geocerca guardada');audit('route_save',name+' (geocerca)');closeEditor();}catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}return;}
   let from=0;const stops=[];
   E.pts.forEach((p,i)=>{if(i>0&&i<E.pts.length-1&&p.stop){const k=nearestIdx(E.coords,p.ll,from);from=k;stops.push([k,p.label.trim()||`Parada ${stops.length+1}`]);}});
   if($('rOn').checked&&!E.rep){toast('Marca el punto de reporte o desactiva «Reporte en cliente».',true);return;}
   const doc={name,tol:+$('eTol').value,arr:+$('eArr').value,rep:$('rOn').checked&&E.rep?JSON.stringify(E.rep):'',g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
   $('eSave').disabled=true;
-  try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');closeEditor();}
+  try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');audit('route_save',name);closeEditor();}
   catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}};
 
 /* ---------- Asignar ---------- */
@@ -682,12 +686,17 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
       route:{k:r.kind||'route',n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,rep:r.rep||'',d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
     if(sh){const a={id:ref.id,routeName:r.name,driverUid:d.id,driverName:d.name,unitName:unitName($('gUnit').value),date:$('gDate').value||today(),share:sh,route:{k:r.kind||'route',g:r.g,rep:r.rep||''}};await createTrack(a);
       if(sh.when==='assign')openShare(a,'link');}
-    toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
+    toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);audit('asg_new',`${r.name} · ${d.name} · ${$('gDate').value||today()}`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
   catch(er){toast(errMsg(er),true);}
   $('gGo').disabled=false;};
+/* ---------- Bitácora de cambios (auditoría) ---------- */
+function audit(action,detail){if(!ACC||!U)return;col('audit').add({by:U.uid,byName:U.name||'',action,detail:String(detail||'').slice(0,300),ts:ST()}).catch(()=>{});}
+const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
+function loadAudit(){if(U.role!=='admin')return;unsubs.push(col('audit').orderBy('ts','desc').limit(60).onSnapshot(s=>{
+  $('audBox').hidden=false;$('audList').innerHTML=s.docs.map(d=>{const x=d.data();return `<li class="item"><div class="grow"><div class="t" style="font-size:14px">${esc(AUD[x.action]||x.action)}${x.detail?`: ${esc(x.detail)}`:''}</div><div class="s">${esc(x.byName)} · ${x.ts?x.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`;}).join('')||'<li class="empty">Sin cambios registrados.</li>';},()=>{}));}
 /* ---------- Catálogos: operaciones y unidades ---------- */
 const newId=n=>(n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'x')+'-'+Math.random().toString(36).slice(2,6);
-async function saveCat(field,list){try{await db.doc('accounts/'+ACC).update({[field]:list});}catch(er){toast(errMsg(er),true);}}
+async function saveCat(field,list){try{await db.doc('accounts/'+ACC).update({[field]:list});audit(field,list.map(x=>x.name).join(', '));}catch(er){toast(errMsg(er),true);}}
 function useCount(field,id){return DATA.users.filter(u=>u[field==='ops'?'op':'unit']===id).length;}
 function renderCat(){if(!$('opList'))return;
   $('opList').innerHTML=OPS().map(o=>`<li class="item" data-id="${esc(o.id)}"><div class="grow"><input class="inp" data-f="ops" value="${esc(o.name)}" maxlength="30" aria-label="Nombre de la operación"><div class="s">${useCount('ops',o.id)} operador(es)</div></div><button class="btn sm" data-del="ops" aria-label="Quitar operación">×</button></li>`).join('')||'<li class="empty">Sin operaciones.</li>';
@@ -759,7 +768,7 @@ $('gDay').onchange=renderAsg;
 $('gList').addEventListener('click',async e=>{if(e.target.dataset.a!=='share')return;const a=ASGDAY.find(x=>x.id===e.target.closest('[data-id]').dataset.id);if(!a)return;
   try{if(!a.share){a.share={when:'assign',hours:24,wa:[],mail:[]};await col('assignments').doc(a.id).update({share:a.share,sharePending:false});await createTrack(a);}
     openShare(a,a.status==='done'?'report':'link');}catch(er){toast(errMsg(er),true);}});
-$('gList').onclick=async e=>{if(e.target.dataset.a!=='del')return;try{await col('assignments').doc(e.target.closest('[data-id]').dataset.id).delete();toast('Asignación quitada');}catch(er){toast(errMsg(er),true);}};
+$('gList').onclick=async e=>{if(e.target.dataset.a!=='del')return;try{const id=e.target.closest('[data-id]').dataset.id,a=ASGDAY.find(x=>x.id===id);await col('assignments').doc(id).delete();toast('Asignación quitada');audit('asg_del',a?`${a.routeName} · ${a.driverName} · ${a.date}`:id);}catch(er){toast(errMsg(er),true);}};
 
 /* ---------- Historial ---------- */
 let H=[];
@@ -839,13 +848,13 @@ async function sendReport(c,linkOnly){try{await ensureReportTrack(c);}catch(er){
 function openMsg(title,text){DLG=null;$('dlgT').textContent=title;$('dlgS').textContent='Puedes editar el mensaje antes de enviarlo.';$('dlgMsg').value=text;
   $('dlgBtns').innerHTML='<button class="btn wa" data-wa="">WhatsApp</button><button class="btn ml" data-mail="">Correo</button>';$('dlgDone').hidden=true;$('dlg').hidden=false;}
 function printWin(title,body,script){const w=window.open('','_blank');if(!w){toast('Permite las ventanas emergentes para generar el PDF.',true);return null;}
-  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="${new URL('vendor/leaflet.css',location.href).href}">
 <style>body{font:14px/1.45 Overpass,Arial,sans-serif;color:#16191b;margin:24px}header{display:flex;align-items:center;gap:12px;border-bottom:4px solid #f6c445;padding-bottom:10px;margin-bottom:14px}
 header img{width:46px;height:46px;border-radius:10px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:18px 0 6px}.mut{color:#5b646a}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e5e7;vertical-align:top}
 th{background:#f2f4f2}#map{height:420px;border:1px solid #ccc;border-radius:8px;margin-top:10px}.bar{margin:12px 0}.bar button{font:inherit;font-weight:700;padding:8px 14px;border-radius:8px;border:0;background:#0a6b3c;color:#fff;cursor:pointer}
 .leg span{display:inline-block;width:14px;height:4px;margin:0 4px 2px 10px;vertical-align:middle}@media print{.bar{display:none}body{margin:10mm}#map{height:360px}}</style></head>
 <body><div class="bar"><button onclick="print()">Imprimir / Guardar como PDF</button></div><header><img src="${new URL('img/icono.svg',location.href).href}" alt=""><div><h1>${esc(title)}</h1><div class="mut">${esc(U.accName)} · generado ${new Date().toLocaleString('es-MX')}</div></div></header>${body}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script><script>${script||'setTimeout(()=>print(),600)'}<\/script></body></html>`);w.document.close();return w;}
+<script src="${new URL('vendor/leaflet.js',location.href).href}"><\/script><script>${script||'setTimeout(()=>print(),600)'}<\/script></body></html>`);w.document.close();return w;}
 function printReport(c){const a=c.a;
   const body=`<table>${c.rows.map(r=>`<tr><th style="width:40%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>
   <h2>Mapa</h2><div class="leg mut"><span style="background:#7fd3a5"></span>Ruta planeada<span style="background:#1a73e8"></span>Recorrido real<span style="background:#6a3fc8"></span>Zona del cliente<span style="background:#d3302f"></span>Salidas de ruta</div><div id="map"></div>`;
@@ -885,7 +894,7 @@ $('delGo').onclick=async()=>{const pass=$('delPass').value;if(!pass){toast('Escr
   $('delGo').disabled=false;};
 $('dNew').onclick=async()=>{if(U.role!=='admin')return;if(!$('dNew').dataset.sure&&$('dCode').textContent!=='—'){$('dNew').dataset.sure=1;$('dNew').textContent='¿Seguro? El código anterior dejará de servir';setTimeout(()=>{delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';},4000);return;}
   delete $('dNew').dataset.sure;$('dNew').textContent='Generar código nuevo';
-  try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');}catch(er){toast(errMsg(er),true);}};
+  try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');audit('invite','');}catch(er){toast(errMsg(er),true);}};
 $('dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(`Operadores: descarga la app en ${$('dInst').textContent}\nPanel: entra a ${location.href.split('#')[0]}#unirme\nCódigo de empresa: ${$('dCode').textContent}`);toast('Copiado con instrucciones');}catch(_){toast('Selecciona el código y cópialo a mano');}};
 const ROLE={admin:'Administrador',base:'Base',driver:'Operador'};
 function uRow(u,actions){return `<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="t">${esc(u.name)}${u.id===U.uid?' <span class="tag">tú</span>':''}</div><div class="s">${esc(u.email)} · ${ROLE[u.role]||''}</div></div>${actions}</li>`;}
@@ -911,12 +920,12 @@ $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[d
   if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
   let role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;if(u.role==='driver')role='driver';else if(role==='driver')role='base';
   const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
-  try{if(!await setUser(u,upd))return;toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
+  try{if(!await setUser(u,upd))return;audit(a==='ok'?'user_ok':a==='no'?'user_no':'user_rm',`${u.name} (${u.email||''})${a==='ok'?' como '+ROLE[role]:''}`);toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
 $('t-drv').addEventListener('change',async e=>{const da=e.target.dataset.a;if((da==='dop'||da==='dunit')&&U.role==='admin'){const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
-  try{await db.doc('users/'+u.id).update({[da==='dop'?'op':'unit']:e.target.value});toast(`${u.name}: ${da==='dop'?'operación':'unidad'} actualizada`);}catch(er){toast(errMsg(er),true);}return;}
+  try{await db.doc('users/'+u.id).update({[da==='dop'?'op':'unit']:e.target.value});toast(`${u.name}: ${da==='dop'?'operación':'unidad'} actualizada`);audit(da==='dop'?'user_op':'user_unit',`${u.name}: ${da==='dop'?(opName(e.target.value)||'Sin operación'):(unitName(e.target.value)||'Sin unidad')}`);}catch(er){toast(errMsg(er),true);}return;}
   if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
   if(u.role==='driver'||e.target.value==='driver'){toast('Un operador no puede cambiar a perfil de panel, ni al revés.',true);e.target.value=u.role;return;}
-  try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
+  try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);audit('user_role',`${u.name}: ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
 /* Versión de prueba: 1 usuario de panel (el creador) y 1 operador activo */
 async function setUser(u,upd){
   const willActive=(upd.status??u.st)==='active',role=upd.role??u.role;

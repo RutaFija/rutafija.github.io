@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
 <meta name="theme-color" content="#0a6b3c">
@@ -33,7 +35,9 @@ ol{padding-left:22px;margin:0}li{margin:8px 0}
     <li>Cuando la app lo pida, permite la <b>ubicación</b> y las <b>notificaciones</b>.</li>
   </ol>
   <p class="n"><a href="manual-operador.html" style="color:#0a6b3c;font-weight:800">Ver el manual del operador</a> · <a href="index.html" style="color:#0a6b3c">Página principal</a></p>
+  <p class="n" id="shaBox" hidden>Huella digital (SHA-256) del archivo original, para verificar que nadie lo modificó:<br><code id="sha" style="word-break:break-all;font-size:12px"></code></p>
   <p class="n">Para actualizar la app, descárgala otra vez desde esta página e instálala encima. No pierdes tu cuenta.</p>
 </div>
+<script>fetch("RutaFija.apk.sha256",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{t=t.trim();if(/^[a-f0-9]{64}$/.test(t)){document.getElementById("sha").textContent=t;document.getElementById("shaBox").hidden=false;}}).catch(()=>{});</script>
 </body>
 </html>

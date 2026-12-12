@@ -163,7 +163,6 @@ window.addEventListener('error',e=>{const b=document.getElementById('boot');if(b
 window.addEventListener('unhandledrejection',e=>{const b=document.getElementById('boot');if(b&&!b.hidden)b.querySelector('p').textContent='Error al iniciar: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <script src="vendor/capacitor.js"></script>
-<script>if(!(window.Capacitor&&window.Capacitor.registerPlugin))document.write('<script src="https://cdn.jsdelivr.net/npm/@capacitor/core@8/dist/capacitor.js"><\/script>');</script>
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
