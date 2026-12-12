@@ -54,6 +54,7 @@ input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(
     <label>Contraseña<input id="p" type="password" required autocomplete="current-password"></label>
     <div class="err" id="e"></div>
     <button class="btn pri" style="width:100%;min-height:48px">Entrar</button>
+    <button type="button" class="btn" id="reset" style="width:100%;margin-top:8px;background:transparent">Olvidé mi contraseña</button>
   </form>
 
   <div id="app" hidden>
@@ -106,6 +107,7 @@ async function borrarEmpresa(acc){const refs=[];
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
   try{await auth.signInWithEmailAndPassword($('m').value.trim(),$('p').value);}catch(_){$('e').textContent='Correo o contraseña incorrectos.';}};
 $('out').onclick=()=>auth.signOut();
+$('reset').onclick=async()=>{const m=$('m').value.trim();if(!m){$('e').textContent='Escribe tu correo primero.';return;}try{await auth.sendPasswordResetEmail(m);$('e').style.color='#0a6b3c';$('e').textContent='Te enviamos un correo para cambiar tu contraseña.';}catch(_){$('e').textContent='No se pudo enviar. Revisa el correo.';}};
 auth.onAuthStateChanged(async u=>{
   $('out').hidden=!u;$('app').hidden=true;$('fLogin').hidden=!!u;
   if(!u)return;
