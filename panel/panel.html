@@ -99,9 +99,12 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
 .top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:4px solid var(--amarillo);background:var(--asfalto);color:#fff}
 .top b{flex:1;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .btn{background:#30363a;color:#fff}
-.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
-.tabs button{flex:1 0 auto;border:0;background:transparent;padding:12px 12px 10px;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}
-.tabs button.on{color:var(--verde);border-bottom-color:var(--verde)}
+.navbtn{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:var(--bg);padding:12px 16px;font-size:17px;cursor:pointer;color:var(--ink);text-align:left;flex:none}
+.navbtn b{flex:1;color:var(--verde)}.navbtn .chev{color:var(--mut);transition:transform .2s}.navbtn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.tabs{display:flex;flex-direction:column;border-bottom:1px solid var(--line);flex:none;background:var(--field);padding:6px}
+.tabs button{text-align:left;border-radius:8px;border:0;background:transparent;padding:11px 12px;font-weight:700;font-size:16px;color:var(--ink);cursor:pointer;border-left:4px solid transparent}
+.tabs button.on{color:var(--verde);border-left-color:var(--verde);background:var(--bg)}
+.tabs button:hover{background:var(--bg)}
 .tp{flex:1;overflow:auto;padding:14px 16px 24px}
 .tp h3{font-size:15px;margin:18px 0 6px;color:var(--mut)}
 .mapwrap{position:relative}
@@ -145,6 +148,10 @@ body.expired #tabs button:not([data-t=don]){display:none}
 .inp{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;color:var(--ink)}
 .kgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.kgrid .kpi b{font-size:22px}
 .gtab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.gtab th,.gtab td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.gtab th:first-child,.gtab td:first-child{text-align:left;white-space:normal}.gtab th{color:var(--mut);font-weight:700}
+.ulist .item{flex-wrap:wrap;row-gap:8px}.ulist .item>.grow{flex:1 1 100%}.ulist .item>.role{flex:1 1 30%;min-width:0}
+.grp{list-style:none}.grp>details{border-bottom:1px solid var(--line)}.grp>details>summary{cursor:pointer;padding:10px 0;font-size:15px}.grp>details>summary b{color:var(--ink)}
+.grp>details>ul{margin:0 0 6px 6px;padding-left:8px;border-left:3px solid var(--line)}
+.grp .gs{display:block;font-size:13px;color:var(--mut);font-weight:400;margin:2px 0 0 18px}
 .code{font:800 34px/1 Overpass,monospace;letter-spacing:.12em;padding:14px;text-align:center;background:var(--field);border-radius:10px;border:2px dashed var(--verde);margin-top:8px;user-select:all}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .kpi{background:var(--field);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px;line-height:1}.kpi span{font-size:13px;color:var(--mut)}
@@ -170,7 +177,8 @@ body.expired #tabs button:not([data-t=don]){display:none}
 <div id="vApp" hidden>
   <aside id="side">
     <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm trial" id="trialBadge" hidden>Versión de prueba</button><a class="btn sm" href="manual-panel.html" target="_blank" rel="noopener">Manual</a><button class="btn sm" id="bOut">Salir</button></div>
-    <nav class="tabs" id="tabs">
+    <button class="navbtn" id="navBtn" aria-expanded="false" aria-controls="tabs"><span aria-hidden="true">☰</span> <b id="navCur">En vivo</b> <span class="badge" id="navBadge" hidden></span><span class="chev" aria-hidden="true">▾</span></button>
+    <nav class="tabs" id="tabs" hidden>
       <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Reportes</button><button data-t="cat">Catálogos</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Donativo</button>
     </nav>
 
@@ -235,10 +243,12 @@ body.expired #tabs button:not([data-t=don]){display:none}
     </div>
 
     <div class="tp" id="t-hist" hidden>
+      <details id="hFilt" class="repbox" open style="margin-top:0"><summary><b>Filtros</b> <span class="note" id="hFiltTxt"></span></summary>
       <div class="row2"><label class="f">Desde<input type="date" id="hFrom"></label><label class="f">Hasta<input type="date" id="hTo"></label></div>
       <div class="row2"><label class="f">Operador<select id="hDrv"><option value="">Todos</option></select></label><label class="f">Unidad<select id="hUnit"><option value="">Todas</option></select></label></div>
       <div class="row2"><label class="f">Operación<select id="hOp"><option value="">Todas</option></select></label><label class="f">Tipo<select id="hKind"><option value="">Rutas y geocercas</option><option value="route">Solo rutas</option><option value="geo">Solo geocercas</option></select></label></div>
       <div class="row2"><label class="f">Estado<select id="hSt"><option value="">Todos</option><option value="done">Terminadas</option><option value="active">En curso</option><option value="pending">Pendientes</option></select></label><label class="f">Agrupar por<select id="hGroup"><option value="op">Operación</option><option value="driver">Operador</option><option value="unit">Unidad</option><option value="date">Día</option><option value="route">Ruta / geocerca</option></select></label></div>
+      </details>
       <div class="tools"><button class="btn pri" id="hGo">Buscar</button><button class="btn" id="hCsv" disabled>Exportar CSV</button><button class="btn" id="hPdfList" disabled>PDF de la lista</button><button class="btn" id="hSendList" disabled>Enviar resumen</button></div>
       <div id="hSum"></div>
       <div id="hDetail"></div>
@@ -275,10 +285,10 @@ body.expired #tabs button:not([data-t=don]){display:none}
 
     <div class="tp" id="t-drv" hidden>
       <div class="detail" id="trialUsers" hidden style="margin-top:0"></div>
-      <div id="reqBox" hidden><h3 style="margin-top:0;color:var(--rojo)">Solicitudes pendientes</h3><ul class="list" id="uPend"></ul></div>
-      <h3>Panel: administradores y base</h3><ul class="list" id="uStaff"></ul>
-      <h3>Operadores</h3><ul class="list" id="uDrv"></ul>
-      <details id="uOldBox" hidden><summary class="note" style="cursor:pointer;margin-top:16px">Quitados y rechazados</summary><ul class="list" id="uOld"></ul></details>
+      <div id="reqBox" hidden><h3 style="margin-top:0;color:var(--rojo)">Solicitudes pendientes</h3><ul class="list ulist" id="uPend"></ul></div>
+      <h3>Panel: administradores y base</h3><ul class="list ulist" id="uStaff"></ul>
+      <h3>Operadores</h3><ul class="list ulist" id="uDrv"></ul>
+      <details id="uOldBox" hidden><summary class="note" style="cursor:pointer;margin-top:16px">Quitados y rechazados</summary><ul class="list ulist" id="uOld"></ul></details>
       <h3>Código de la empresa</h3>
       <div class="code" id="dCode">—</div>
       <div class="tools"><button class="btn sm" id="dCopy">Copiar</button><button class="btn sm adm" id="dNew">Generar código nuevo</button></div>
@@ -450,14 +460,21 @@ function startData(){
 
 /* ---------- Pestañas ---------- */
 let cur='live';
-function tab(t){if(EXPIRED)t='don';cur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
+function tab(t){if(EXPIRED)t='don';cur=t;setTimeout(navSync,0);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t);
   viewL.clearLayers();map.removeLayer(editL);
   if(t==='live'){liveL.addTo(map);renderLive(true);}else map.removeLayer(liveL);
   if(t!=='routes')closeEditor();
   if(t==='asg')renderAsg();
   if(t==='hist'&&!$('hFrom').value){$('hFrom').value=today(new Date(Date.now()-6*864e5));$('hTo').value=today();}
 }
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab(b.dataset.t);menu(false);}};
+function menu(open){$('tabs').hidden=!open;$('navBtn').setAttribute('aria-expanded',String(open));}
+$('navBtn').onclick=()=>menu($('tabs').hidden);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tabs').hidden)menu(false);});
+/* Botón de menú: nombre de la sección actual y suma de pendientes */
+function navSync(){const on=document.querySelector('#tabs button.on');if(on)$('navCur').textContent=on.childNodes[0].textContent.trim();
+  const n=[...document.querySelectorAll('#tabs .badge')].filter(b=>!b.hidden).reduce((t,b)=>t+(+b.textContent||0),0);$('navBadge').hidden=!n;$('navBadge').textContent=n;}
+new MutationObserver(navSync).observe($('tabs'),{subtree:true,childList:true,attributes:true,characterData:true});
 
 /* ---------- En vivo ---------- */
 const STATUS={ok:'En ruta',off:'Fuera de ruta',wait:'Yendo al inicio',geo:'En instalaciones del cliente',go:'Rumbo al cliente',idle:'Sin ruta activa'};
@@ -733,7 +750,9 @@ let asgUnsub=null;
 function renderAsg(){if(asgUnsub)asgUnsub();
   asgUnsub=col('assignments').where('date','==',$('gDay').value||today()).onSnapshot(s=>{const L_=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.driverName.localeCompare(b.driverName));
     ASGDAY=L_;
-    $('gList').innerHTML=L_.length?L_.map(a=>`<li class="item" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.driverName)}${a.note?` · ${esc(a.note)}`:''}${a.startedAt?` · inició ${hm(a.startedAt)}`:''}${a.endedAt?` · terminó ${hm(a.endedAt)}`:''}${a.progress!=null?` · ${a.progress}%`:''}</div></div><span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||esc(a.status)}</span><button class="btn sm" data-a="share" title="Link de seguimiento">${a.share?'🔗 Link':'Compartir'}</button>${a.status==='pending'?'<button class="btn sm" data-a="del">Quitar</button>':''}</li>`).join(''):'<li class="empty">Sin asignaciones ese día.</li>';});
+    const asgRow=a=>`<li class="item" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.driverName)}${a.note?` · ${esc(a.note)}`:''}${a.startedAt?` · inició ${hm(a.startedAt)}`:''}${a.endedAt?` · terminó ${hm(a.endedAt)}`:''}${a.progress!=null?` · ${a.progress}%`:''}</div></div><span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||esc(a.status)}</span><button class="btn sm" data-a="share" title="Link de seguimiento">${a.share?'🔗 Link':'Compartir'}</button>${a.status==='pending'?'<button class="btn sm" data-a="del">Quitar</button>':''}</li>`;
+    const grp=(st,title,open)=>{const l=L_.filter(a=>a.status===st);return l.length?`<li class="grp"><details${open?' open':''}><summary><b>${title}</b> <span class="note">(${l.length})</span></summary><ul class="list">${l.map(asgRow).join('')}</ul></details></li>`:'';};
+    $('gList').innerHTML=L_.length?grp('active','En curso',true)+grp('pending','Pendientes',true)+grp('done','Terminadas',false):'<li class="empty">Sin asignaciones ese día.</li>';});
   unsubs.push(()=>asgUnsub&&asgUnsub());}
 $('gDay').onchange=renderAsg;
 $('gList').addEventListener('click',async e=>{if(e.target.dataset.a!=='share')return;const a=ASGDAY.find(x=>x.id===e.target.closest('[data-id]').dataset.id);if(!a)return;
@@ -747,8 +766,9 @@ $('hGo').onclick=async()=>{$('hGo').disabled=true;$('hDetail').innerHTML='';
   try{const s=await col('assignments').where('date','>=',$('hFrom').value||'2000-01-01').where('date','<=',$('hTo').value||today()).orderBy('date','desc').get();
     const f={d:$('hDrv').value,u:$('hUnit').value,o:$('hOp').value,k:$('hKind').value,st:$('hSt').value};
     H=s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>(!f.d||a.driverUid===f.d)&&(!f.u||a.unitId===f.u)&&(!f.o||a.opId===f.o)&&(!f.k||(a.route?.k||'route')===f.k)&&(!f.st||a.status===f.st));
-    renderSum();
-    $('hList').innerHTML=H.length?H.map(a=>{const r=a.report||{};return `<li class="item click" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.date)} · ${esc(a.driverName)}${a.unitName?` · ${esc(a.unitName)}`:''}${a.opName?` · ${esc(a.opName)}`:''}${a.status==='done'&&a.route?.k!=='geo'?` · ${r.pct??a.progress??0}% cubierto`:''}${r.checkIn?` · reportó ${new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`:''}</div></div>${r.offCount?`<span class="tag off">${r.offCount} desvío${r.offCount>1?'s':''}</span>`:''}<span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||''}</span></li>`;}).join(''):'<li class="empty">No hay recorridos con esos filtros.</li>';
+    renderSum();$('hFilt').open=false;$('hFiltTxt').textContent='· '+filterText();
+    HROW=a=>{const r=a.report||{};return `<li class="item click" data-id="${esc(a.id)}"><div class="grow"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(a.date)} · ${esc(a.driverName)}${a.unitName?` · ${esc(a.unitName)}`:''}${a.opName?` · ${esc(a.opName)}`:''}${a.status==='done'&&a.route?.k!=='geo'?` · ${r.pct??a.progress??0}% cubierto`:''}${r.checkIn?` · reportó ${new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`:''}</div></div>${r.offCount?`<span class="tag off">${r.offCount} desvío${r.offCount>1?'s':''}</span>`:''}<span class="tag ${esc(a.status)}">${{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||''}</span></li>`;};
+    renderHList();
     $('hCsv').disabled=$('hPdfList').disabled=$('hSendList').disabled=!H.length;
   }catch(er){toast(errMsg(er),true);}
   $('hGo').disabled=false;};
@@ -769,9 +789,14 @@ function filterText(){const parts=[`${$('hFrom').value} al ${$('hTo').value}`];[
 function renderSum(){if(!H.length){$('hSum').innerHTML='';return;}const S=stats(H),G=groups();
   $('hSum').innerHTML=`<div class="kgrid"><div class="kpi"><b>${S.n}</b><span>asignaciones</span></div><div class="kpi"><b>${S.done}</b><span>terminadas</span></div><div class="kpi off"><b>${S.off}</b><span>salidas de ruta</span></div>
     <div class="kpi"><b>${S.km.toFixed(0)}</b><span>km recorridos</span></div><div class="kpi"><b>${m1(S.wait)}</b><span>espera prom. en cliente</span></div><div class="kpi"><b>${m1(S.toRep)}</b><span>prom. para reportarse</span></div></div>
-    <table class="gtab"><thead><tr><th>${GLBL[$('hGroup').value]}</th><th>Asig.</th><th>Term.</th><th>Desvíos</th><th>Km</th><th>Espera</th><th>Reporte</th></tr></thead><tbody>${G.map(g=>`<tr><td>${esc(g.k)}</td><td>${g.n}</td><td>${g.done}</td><td>${g.off}</td><td>${g.km.toFixed(0)}</td><td>${m1(g.wait)}</td><td>${m1(g.toRep)}</td></tr>`).join('')}</tbody></table>
     <p class="note">Espera: tiempo detenido en la zona del cliente antes de caminar al punto. Reporte: desde que entró a la zona hasta que confirmó su arribo.</p>`;}
-$('hGroup').onchange=renderSum;
+let HROW=a=>'';
+function renderHList(){if(!H.length){$('hList').innerHTML='<li class="empty">No hay recorridos con esos filtros.</li>';return;}
+  const g=$('hGroup').value,map=new Map();H.forEach(a=>{const k=GKEY[g](a);if(!map.has(k))map.set(k,[]);map.get(k).push(a);});
+  const keys=[...map.keys()].sort((a,b)=>g==='date'?b.localeCompare(a):map.get(b).length-map.get(a).length);
+  $('hList').innerHTML=`<li class="note" style="list-style:none;padding:6px 0">Detalle por ${GLBL[g].toLowerCase()}: toca un grupo para ver sus recorridos.</li>`+keys.map(k=>{const l=map.get(k),S=stats(l);
+    return `<li class="grp"><details><summary><b>${esc(k)}</b> <span class="note">(${l.length})</span><span class="gs">${S.done} terminadas · ${S.off} desvíos · ${S.km.toFixed(0)} km${S.wait!=null?` · espera ${m1(S.wait)}`:''}${S.toRep!=null?` · reporte ${m1(S.toRep)}`:''}</span></summary><ul class="list">${l.map(HROW).join('')}</ul></details></li>`;}).join('');}
+$('hGroup').onchange=()=>{renderSum();renderHList();};
 $('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const a=H.find(x=>x.id===li.dataset.id);
   document.querySelectorAll('#hList .item').forEach(x=>x.classList.toggle('sel',x===li));
   viewL.clearLayers();const C=dec(a.route.g);drawRoute(viewL,C,'#7fd3a5');
