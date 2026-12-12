@@ -44,6 +44,9 @@ window.solicitarIngreso = async function (auth, db, o) {
     const x = cur.data(), st = x.status || (x.active === false ? 'removed' : 'active');
     const esPanel = x.role === 'admin' || x.role === 'base', quierePanel = o.role !== 'driver';
     if (x.accountId === acc && (st === 'pending' || (st === 'active' && esPanel === quierePanel))) return user; // ya es miembro o ya lo pidió
+    if (esPanel !== quierePanel) await fail(quierePanel
+      ? 'Este correo está registrado como operador y solo puede usarse como operador. Para el panel, usa otro correo.'
+      : 'Este correo está registrado como usuario del panel. Para la app de operador, usa otro correo.');
     if (st === 'active' && x.role === 'admin') await fail('Esta cuenta es administrador activo de una empresa. Para cambiarla, otro administrador debe quitarla primero.');
     if (st === 'active' && x.accountId === acc) await fail(quierePanel
       ? 'Esta cuenta ya es operador activo de la empresa. Pide a un administrador que le cambie el perfil en Usuarios.'
