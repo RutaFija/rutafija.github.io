@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
+<meta name="theme-color" content="#0a6b3c">
+<title>Seguimiento de envío · Ruta Fija</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: aviso claro para el cliente que espera su carga; sin jerga interna
+   IDEA: placa vial con el estado del envío sobre el mapa
+   PICTURE: mapa con la ruta, la unidad y la zona del cliente; tarjeta de estado encima
+   COLOUR/TYPE: verde señal #0a6b3c, asfalto #1c1f22, amarillo #f6c445, morado zona #6a3fc8; Overpass
+   LAYOUT: encabezado, tarjeta de estado y mapa a todo lo alto; en escritorio, tarjeta a la izquierda */
+:root{color-scheme:light;--verde:#0a6b3c;--amarillo:#f6c445;--morado:#6a3fc8;--asfalto:#1c1f22;--mut:#5b646a;--line:#e2e5e7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 Overpass,system-ui,sans-serif;color:#16191b;background:#eef1ef;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--asfalto);color:#fff;border-bottom:4px solid var(--amarillo);flex:none}
+header img{width:34px;height:34px;border-radius:8px}
+header b{font-size:17px;line-height:1.1}header span{display:block;font-size:13px;color:#c9d0d4}
+main{flex:1;display:grid;grid-template-columns:380px minmax(0,1fr);min-height:0}
+#card{padding:16px;overflow:auto;background:#fff;border-right:1px solid var(--line)}
+#map{min-height:300px}
+.st{display:flex;gap:12px;align-items:center;padding:14px;border-radius:12px;background:var(--verde);color:#fff;border:3px solid #fff;outline:3px solid var(--verde)}
+.st.geo{background:var(--morado);outline-color:var(--morado)}.st.done{background:#12a35a;outline-color:#12a35a}.st.wait{background:#3b4247;outline-color:#3b4247}
+.st .ic{flex:none;width:44px;height:44px;border-radius:50%;background:#fff3;display:grid;place-items:center;font-size:24px}
+.st b{display:block;font-size:21px;line-height:1.15}.st small{display:block;color:#ffffffd0;font-size:14px}
+h1{font-size:22px;line-height:1.15;margin:16px 0 4px}
+.facts{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+.facts th{text-align:left;color:var(--mut);font-weight:600;padding:7px 10px 7px 0;width:46%;vertical-align:top;border-bottom:1px solid var(--line)}
+.facts td{padding:7px 0;border-bottom:1px solid var(--line);font-weight:700}
+.upd{color:var(--mut);font-size:13px;margin-top:10px}
+.msg{max-width:460px;margin:12vh auto;background:#fff;border-radius:14px;padding:24px;text-align:center;box-shadow:0 10px 30px #0002}
+.msg h2{margin:0 0 6px}
+.truck span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 2px 8px #0006;color:#fff;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr)}#card{border-right:0;border-bottom:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><img src="img/icono.svg" alt=""><div><b id="hCo">Seguimiento de envío</b><span id="hRoute">Ruta Fija</span></div></header>
+<main id="main" hidden>
+  <section id="card">
+    <div class="st wait" id="st"><div class="ic" id="stIc">⏳</div><div><b id="stT">Cargando…</b><small id="stS"></small></div></div>
+    <h1 id="rName"></h1>
+    <table class="facts"><tbody id="facts"></tbody></table>
+    <p class="upd" id="upd"></p>
+  </section>
+  <div id="map"></div>
+</main>
+<div class="msg" id="msg" hidden><h2 id="mT"></h2><p id="mS" style="color:#5b646a;margin:0"></p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="geo.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=ms=>new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+const tsMs=t=>t?(t.toMillis?t.toMillis():+t):0;
+function msg(t,s){$('main').hidden=true;$('msg').hidden=false;$('mT').textContent=t;$('mS').textContent=s;}
+const aid=(location.hash||'').slice(1).replace(/[^A-Za-z0-9]/g,'');
+if(!aid){msg('Link incompleto','Pide a quien te lo envió que lo comparta de nuevo.');}
+else{
+  firebase.initializeApp(CONFIG.firebase);const db=firebase.firestore();
+  let map,lay,truck,first=true;
+  db.doc('tracks/'+aid).onSnapshot(d=>{if(!d.exists){msg('Seguimiento no disponible','Este link no existe o ya fue retirado.');return;}render(d.data());},
+    ()=>msg('Este link de seguimiento ya expiró','Si necesitas más información, comunícate con quien te lo envió.'));
+  function render(T){
+    $('msg').hidden=true;$('main').hidden=false;
+    if(!map){map=L.map('map',{zoomControl:true}).setView([19.43,-99.13],12);L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:CONFIG.tilesAttribution}).addTo(map);lay=L.layerGroup().addTo(map);}
+    $('hCo').textContent=T.company||'Seguimiento de envío';$('hRoute').textContent='Seguimiento en tiempo real';
+    $('rName').textContent=T.routeName||'';document.title=`${T.routeName||'Seguimiento'} · ${T.company||'Ruta Fija'}`;
+    let rep=null;try{rep=T.rep?JSON.parse(T.rep):null;}catch(_){}
+    const done=!!T.endedAt,live=T.lat!=null&&!done,label=rep?.label||'el punto de entrega';
+    let k='wait',ic='⏳',t='Programado',sub=T.date?`Recorrido programado para el ${new Date(T.date+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'long'})}`:'Aún no inicia el recorrido';
+    if(done){k='done';ic='✓';t=T.checkIn?'Arribo confirmado':T.arrived?'Entregado / llegó a destino':'Recorrido finalizado';sub=T.checkIn?`${hm(tsMs(T.checkIn))} en ${label}`:`Finalizó a las ${hm(tsMs(T.endedAt))}`;}
+    else if(T.status==='geo'){k='geo';ic='📍';t='En instalaciones del cliente';sub=`Llegó a la zona a las ${hm(tsMs(T.geoIn))} · se dirige a ${label}`;}
+    else if(T.started||live){k='';ic='🚚';t='En camino';sub=T.eta?`Llegada estimada: ${hm(tsMs(T.eta))}`:'La unidad está en ruta';}
+    $('st').className='st '+k;$('stIc').textContent=ic;$('stT').textContent=t;$('stS').textContent=sub;
+    const rows=[['Empresa',T.company],['Operador',T.driver],['Unidad',T.unit],['Fecha',T.date]];
+    if(T.started)rows.push(['Inicio del recorrido',hm(tsMs(T.started))]);
+    if(T.pct!=null&&!done&&T.kind!=='geo')rows.push(['Avance',`${T.pct}%`]);
+    if(T.geoIn)rows.push(['Llegada a la zona del cliente',hm(tsMs(T.geoIn))]);
+    if(T.checkIn)rows.push(['Se reportó en '+label,`${hm(tsMs(T.checkIn))}`]);
+    if(done)rows.push(['Fin',hm(tsMs(T.endedAt))]);
+    $('facts').innerHTML=rows.filter(r=>r[1]).map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+    $('upd').textContent=live&&T.ts?`Ubicación actualizada a las ${hm(tsMs(T.ts))}. Esta página se actualiza sola.`:done&&T.until?`Este link estará disponible hasta el ${new Date(tsMs(T.until)).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`:'';
+    /* mapa */
+    lay.clearLayers();const pts=[];
+    const C=T.g?RF.dec(T.g):[];
+    if(C.length>1){L.polyline(C,{color:'#06341d',weight:9,opacity:.8}).addTo(lay);L.polyline(C,{color:'#12a35a',weight:5}).addTo(lay);pts.push(...C);
+      L.circleMarker(C[C.length-1],{radius:8,color:'#fff',weight:3,fillColor:'#d3302f',fillOpacity:1}).bindTooltip('Destino').addTo(lay);}
+    if(Array.isArray(T.trail)&&T.trail.length>3){const tr=[];for(let i=0;i+1<T.trail.length;i+=2)tr.push([T.trail[i],T.trail[i+1]]);L.polyline(tr,{color:'#1a73e8',weight:4,opacity:.85}).addTo(lay);pts.push(...tr);}
+    if(rep){L.circle(rep.ll,{radius:rep.r||200,color:'#6a3fc8',weight:2,dashArray:'6 6',fillColor:'#6a3fc8',fillOpacity:.08}).addTo(lay);
+      L.circleMarker(rep.ll,{radius:9,color:'#fff',weight:3,fillColor:'#6a3fc8',fillOpacity:1}).bindTooltip(esc(label)).addTo(lay);pts.push(rep.ll);}
+    if(T.lat!=null){const p=[T.lat,T.lng];L.marker(p,{icon:L.divIcon({className:'truck',html:'<span>🚚</span>',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(lay);pts.push(p);}
+    if(first&&pts.length){map.fitBounds(L.latLngBounds(pts).pad(.15),{maxZoom:16});first=false;}
+    else if(live&&T.lat!=null&&!map.getBounds().contains([T.lat,T.lng]))map.panTo([T.lat,T.lng]);
+    setTimeout(()=>map.invalidateSize(),50);
+  }
+}
+}
+</script>
+</body>
+</html>

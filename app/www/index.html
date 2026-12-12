@@ -256,7 +256,7 @@ function listen(){
 }
 function repLabel(j){try{return JSON.parse(j).label||'el punto de reporte';}catch(_){return 'el punto de reporte';}}
 function renderList(){
-  $('aList').innerHTML=ASG.length?ASG.map(a=>{const d=a.date===today()?'Hoy':a.date;return `<div class="as ${a.status==='active'?'active':''}" data-id="${esc(a.id)}"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(d)} · ${a.route?.k==='geo'?`📍 Reportarse en ${esc(repLabel(a.route.rep))}`:`${fmtDist(a.route?.dist||0)}${a.route?.d?` · ~${Math.round(a.route.d/60)} min`:''}`}${a.status==='active'?' · <b>En curso</b>':''}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}<button class="btn pri full big">${a.status==='active'?'Continuar':a.route?.k==='geo'?'Iniciar':'Iniciar ruta'}</button></div>`;}).join('')
+  $('aList').innerHTML=ASG.length?ASG.map(a=>{const d=a.date===today()?'Hoy':a.date;return `<div class="as ${a.status==='active'?'active':''}" data-id="${esc(a.id)}"><div class="t">${esc(a.routeName)}</div><div class="s">${esc(d)} · ${a.route?.k==='geo'?`📍 Reportarse en ${esc(repLabel(a.route.rep))}`:`${fmtDist(a.route?.dist||0)}${a.route?.d?` · ~${Math.round(a.route.d/60)} min`:''}`}${a.unitName?` · Unidad ${esc(a.unitName)}`:''}${a.opName?` · ${esc(a.opName)}`:''}${a.status==='active'?' · <b>En curso</b>':''}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}<button class="btn pri full big">${a.status==='active'?'Continuar':a.route?.k==='geo'?'Iniciar':'Iniciar ruta'}</button></div>`;}).join('')
     :'<p class="empty">No tienes rutas asignadas.<br>Cuando tu despachador te asigne una, aparecerá aquí.</p>';
 }
 $('aList').onclick=e=>{if(!e.target.closest('button'))return;const a=ASG.find(x=>x.id===e.target.closest('[data-id]').dataset.id);if(a)startNav(a);};
@@ -324,7 +324,7 @@ async function startNav(a){
   MV.over(geoOnly?[rep.ll]:C);D.mode='over';updBtn();
   MV.ready.then(()=>{if(NAV!==D)return;MV.line('route',C);drawStatic(D);});
   $('dName').textContent=a.routeName;$('dRem').textContent=fmtDist(total);setPill('','Buscando GPS…');setSign('wait',0,'Buscando señal GPS…');$('sDist').textContent='—';
-  if(a.status!=='active'){col('assignments').doc(a.id).update({status:'active',startedAt:ST()}).catch(()=>{});logEvent('start');}
+  if(a.status!=='active'){col('assignments').doc(a.id).update({status:'active',startedAt:ST()}).catch(()=>{});logEvent('start');if(a.share)db.doc('tracks/'+a.id).update({started:ST()}).catch(()=>{});}
   say(geoOnly?`${a.status==='active'?'Continuando':'Iniciando'}. Al llegar, repórtate en ${rep.label||'el punto de reporte'}.`:`${a.status==='active'?'Continuando':'Iniciando'} ruta ${a.routeName}.`);
   if(geoOnly){$('bCenter').hidden=true;}else $('bCenter').hidden=false;
   try{navigator.wakeLock?.request('screen').then(l=>D.lock=l).catch(()=>{});}catch(e){}
@@ -343,7 +343,12 @@ const setPill=(k,t)=>{$('pill').className='pill '+k;$('pill').textContent=t;};
 function setSign(kind,d,txt,ang=0){$('sign').className=kind;$('arw').style.transform=`rotate(${ang}deg)`;$('sDist').textContent=fmtDist(d);$('sTxt').textContent=txt;}
 function best(p,from,to){const C=NAV.C;let b=null;for(let i=Math.max(0,from);i<=Math.min(to,C.length-2);i++){const s=segInfo(p,C[i],C[i+1]);if(!b||s.d<b.d){b=s;b.i=i;}}return b;}
 function logEvent(type,extra={}){const D=NAV,p=D.lastP;col('events').add({type,driverUid:UID,driverName:ME.name,assignmentId:D.a.id,routeName:D.a.routeName,ts:ST(),...(p?{lat:p[0],lng:p[1]}:{}),...extra}).catch(()=>{});}
+/* Seguimiento compartido: si la asignación tiene link, se actualiza la página pública (sin mostrar desvíos) */
+function pushTrack(extra){const D=NAV;if(!D||!D.a.share)return;const p=D.lastP;
+  const rem=Math.max(0,D.total-D.along),eta=!D.geoOnly&&D.R.d&&!D.inGeo?Date.now()+D.R.d*rem/D.total*1000:null;
+  db.doc('tracks/'+D.a.id).update({...(p?{lat:+p[0].toFixed(5),lng:+p[1].toFixed(5)}:{}),ts:ST(),status:D.inGeo?'geo':'route',pct:D.geoOnly?null:Math.min(100,Math.round(D.along/D.total*100)),eta:eta?firebase.firestore.Timestamp.fromMillis(eta):null,...(extra||{})}).catch(()=>{});}
 function pushLive(force){const D=NAV,now=Date.now();if(!D.lastP||(!force&&now-D.lastLive<(CONFIG.liveEverySeconds||15)*1000))return;D.lastLive=now;
+  pushTrack();
   db.doc(`accounts/${ACC}/live/${UID}`).set({driverUid:UID,name:ME.name,lat:D.lastP[0],lng:D.lastP[1],acc:Math.round(D.lastAcc||0),ts:ST(),assignmentId:D.a.id,routeName:D.a.routeName,
     status:D.inGeo?'geo':D.geoOnly?'go':D.off?'off':D.joined?'ok':'wait',dev:Math.round(D.curDev||0),pct:Math.min(100,Math.round(D.along/D.total*100)),active:!D.done}).catch(()=>{});}
 function flush(force){const D=NAV;if(!D.buf.length||(!force&&Date.now()-D.lastFlush<30000&&D.buf.length<300))return;
@@ -394,7 +399,7 @@ function enterGeo(p,dR){const D=NAV;if(D.inGeo)return;D.inGeo=true;D.geoAt=Date.
   if(D.off){D.off=false;D.offMs+=Date.now()-D.offT0;}MV.line('guide',[]);D.mode='';D.follow=true;updBtn();
   $('repName').textContent=D.rep.label||'Punto de reporte';$('repBox').hidden=false;$('pill').hidden=true;
   buzz();say(`Llegaste a la zona del cliente. Estaciona la unidad y camina a reportarte en ${D.rep.label||'el punto de reporte'}.`);
-  logEvent('geo_in',{dist:Math.round(dR)});pushLive(true);}
+  logEvent('geo_in',{dist:Math.round(dR)});pushLive(true);pushTrack({geoIn:ST()});}
 function repUpdate(p,acc,dR){const D=NAV;const lim=(D.rep.c||15)+Math.min(acc||0,15);const ok=dR<=lim;D.repOk=ok;
   setSign('rep',dR,ok?`Estás en ${D.rep.label||'el punto'}. Confirma tu arribo.`:`Camina a ${D.rep.label||'el punto de reporte'}`,bearing(p,D.rep.ll));
   $('repDist').textContent=ok?'Llegaste':`a ${fmtDist(dR)}`;$('bCheck').disabled=!ok;
@@ -421,6 +426,9 @@ function finish(arrived){
   const AP=approach(D);
   const report={wait:AP?AP.wait:null,approachAt:AP?AP.approachAt:null,park:AP&&AP.park?[+AP.park[0].toFixed(6),+AP.park[1].toFixed(6)]:null,geoIn:D.geoAt||null,checkIn:D.checkIn||null,checkDist:D.checkDist,walk:D.inGeo?Math.round(walk):null,arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
   flush(true);pushLive(true);logEvent(arrived?'arrived':'end');
+  if(D.a.share){const n=D.track.length,step=Math.max(1,Math.ceil(n/500)),tr=[];for(let i=0;i<n;i+=step)tr.push(+D.track[i][0].toFixed(5),+D.track[i][1].toFixed(5));
+    const F=firebase.firestore.Timestamp;pushTrack({endedAt:ST(),arrived:!!arrived,trail:tr,until:F.fromMillis(Date.now()+(D.a.share.hours||24)*3600e3),
+      ...(D.checkIn?{checkIn:F.fromMillis(D.checkIn)}:{}),...(AP?{wait:Math.round(AP.wait),approachAt:F.fromMillis(AP.approachAt)}:{})});}
   col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
   const hmm=ms=>new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
   const rows=[['Estado',D.checkIn?`Arribo confirmado en ${D.rep.label||'el punto de reporte'}`:D.inGeo?'Llegó a la zona del cliente, sin confirmar el reporte':D.geoOnly?'Terminada sin llegar a la zona del cliente':arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],

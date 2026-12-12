@@ -41,8 +41,8 @@ th{background:var(--alt);font-weight:800}
 </style>
 </head>
 <body>
-<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.2.</p></header>
-<nav class="toc" aria-label="Contenido"><a href="#acceso">1. Acceso</a><a href="#perfiles">2. Perfiles</a><a href="#vivo">3. En vivo</a><a href="#rutas">4. Rutas</a><a href="#asignar">5. Asignar</a><a href="#historial">6. Historial</a><a href="#usuarios">7. Usuarios</a><a href="#donativo">8. Versión y donativo</a><a href="#cuenta">9. Mi cuenta</a><a href="#problemas">10. Problemas comunes</a></nav>
+<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.5.</p></header>
+<nav class="toc" aria-label="Contenido"><a href="#acceso">1. Acceso</a><a href="#perfiles">2. Perfiles</a><a href="#vivo">3. En vivo</a><a href="#rutas">4. Rutas</a><a href="#asignar">5. Asignar</a><a href="#historial">6. Reportes</a><a href="#catalogos">Catálogos</a><a href="#usuarios">7. Usuarios</a><a href="#donativo">8. Versión y donativo</a><a href="#cuenta">9. Mi cuenta</a><a href="#problemas">10. Problemas comunes</a></nav>
 <main>
 <p>El panel de control es la parte de Ruta Fija que se usa en la oficina, desde cualquier navegador (Chrome, Edge, Safari). Aquí diseñas las rutas, se las asignas a los operadores y sigues su avance. Los operadores usan otra herramienta: la app para Android, que tiene su propio <a href="manual-operador.html">manual del operador</a>.</p>
 
@@ -119,11 +119,33 @@ th{background:var(--alt);font-weight:800}
 <ol><li>Elige la <b>ruta</b>, el <b>operador</b> y la <b>fecha</b>. Opcional: una nota («Recoger tarima en andén 3»).</li><li>Pulsa <span class="k">Asignar ruta</span>. Al operador le aparece de inmediato en su app con aviso de voz.</li></ol>
 <p>Abajo ves las asignaciones del día elegido con su estado: <b>Pendiente</b>, <b>En curso</b> o <b>Terminada</b>, hora de inicio y fin y porcentaje de avance. Las pendientes se pueden <span class="k">Quitar</span>.</p>
 
-<h2 id="historial"><span class="n">6</span>Historial</h2>
-<ol><li>Elige el rango de fechas y, si quieres, un operador. Pulsa <span class="k">Buscar</span>.</li>
+<h3>Compartir el seguimiento con tu cliente</h3>
+<p>Puedes mandar un link para que alguien <b>sin cuenta</b> (tu cliente, un supervisor) vea el recorrido en tiempo real: ubicación de la unidad, hora estimada de llegada, llegada a su zona y confirmación de arribo. No ve los desvíos.</p>
+<ol><li>Al asignar, abre <b>Compartir seguimiento</b> y marca la casilla.</li>
+<li>Escribe el WhatsApp o el correo de quien lo recibe (puedes poner varios separados por coma).</li>
+<li>Elige <b>cuándo enviar el link</b>: al asignar, cuando inicie el recorrido, al llegar a la zona del cliente o al terminar (reporte). También elige cuándo <b>vence</b> el link.</li>
+<li>Cuando llega ese momento aparece un aviso y la sección <b>Envíos listos para mandar</b> en Asignar (con un número en la pestaña). Pulsa <span class="k">Enviar</span>: se abre WhatsApp o tu correo con el mensaje y el link ya escritos.</li></ol>
+<p>También puedes compartir cualquier asignación ya hecha con el botón <span class="k">Compartir</span> / <span class="k">🔗 Link</span> de la lista.</p>
+<div class="tip">El envío necesita un clic tuyo: el panel prepara el mensaje, pero no lo manda solo. Para envíos 100% automáticos se requiere el plan Blaze de Firebase y un servicio de mensajería.</div>
+
+<h2 id="catalogos"><span class="n">★</span>Catálogos: operaciones y unidades</h2>
+<ul><li><b>Operaciones</b>: vienen <b>Foráneo</b> y <b>Dedicado</b>. Agrega las que necesites (Local, Exportación, etc.), cámbiales el nombre escribiendo sobre él, o quítalas con <span class="k">×</span>.</li>
+<li><b>Unidades</b>: registra número económico y placas de cada unidad.</li>
+<li>En <span class="k">Usuarios</span>, el administrador asigna a cada operador su <b>operación</b> y su <b>unidad habitual</b>.</li>
+<li>En <span class="k">Asignar</span>, al elegir operador se llenan solas su operación y su unidad; puedes cambiarlas para ese viaje.</li></ul>
+<div class="tip">Si quitas o renombras una operación o unidad, los viajes anteriores conservan el nombre que tenían en los reportes.</div>
+
+<h2 id="historial"><span class="n">6</span>Reportes</h2>
+<ol><li>Elige el rango de fechas y los filtros que necesites: <b>operador, unidad, operación, tipo</b> (rutas o geocercas) y <b>estado</b>. Pulsa <span class="k">Buscar</span>.</li>
+<li>Arriba verás los totales: asignaciones, terminadas, salidas de ruta, km recorridos, espera promedio en el cliente y tiempo promedio para reportarse. Abajo, una tabla <b>agrupada</b> por operación, operador, unidad, día o ruta (elígelo en «Agrupar por»).</li>
 <li>Toca un recorrido para verlo en el mapa: <b>verde claro</b> es la ruta planeada, <b>azul</b> el recorrido real y los <b>puntos rojos</b> donde se salió de la ruta.</li>
 <li>En rutas con reporte en cliente, también verás la hora de ingreso a la zona del cliente, la hora en que confirmó su arribo (y a cuántos metros del punto), el tiempo que tardó en reportarse y cuánto caminó. En el mapa, los puntos morado y verde marcan dónde entró a la zona y dónde se reportó.</li>
 <li>El reporte muestra: si llegó al destino (o cuántos metros le faltaron), porcentaje de ruta cubierta, distancia recorrida, salidas de ruta (cuántas, minutos fuera y desvío máximo) y tramos saltados.</li></ol>
+<p>En el detalle de un recorrido tienes:</p>
+<ul><li><span class="k">PDF / imprimir</span>: reporte con todos los datos y el mapa. En la ventana que se abre elige «Guardar como PDF» para adjuntarlo a un correo o WhatsApp.</li>
+<li><span class="k">Enviar por WhatsApp o correo</span>: mensaje con el resumen y un link al reporte con mapa (válido 7 días).</li>
+<li><span class="k">Link del reporte</span>: solo el link, para copiarlo donde quieras.</li></ul>
+<p>Para toda la lista: <span class="k">PDF de la lista</span> (tabla imprimible) y <span class="k">Enviar resumen</span> (texto con totales y una línea por recorrido).</p>
 <p><span class="k">Exportar CSV</span> descarga la lista para abrirla en Excel. <span class="k">Descargar recorrido GPX</span> guarda el trayecto real para Google Earth u otros programas.</p>
 <div class="tip"><b>Tramo saltado</b>: parte de la ruta que el operador no recorrió porque se salió y regresó más adelante.</div>
 
