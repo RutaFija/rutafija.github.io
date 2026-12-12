@@ -67,10 +67,13 @@ jobs:
 
       - name: Compilar APK
         working-directory: app/android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           # Firma fija: así los choferes pueden actualizar la app sin desinstalarla.
           mkdir -p ~/.android
-          cp ../firma.keystore ~/.android/debug.keystore
+          # Si existe el secreto KEYSTORE_B64 se usa esa llave privada; si no, la del repositorio.
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; else cp ../firma.keystore ~/.android/debug.keystore; fi
           chmod +x gradlew
           # Si el servidor de librerías está saturado (error 429), espera y reintenta hasta 3 veces.
           for intento in 1 2 3; do
@@ -85,8 +88,15 @@ jobs:
           mkdir -p sitio
           cp panel/*.html comun/config.js comun/geo.js comun/cuenta.js sitio/
           cp -r panel/img sitio/
+          # Librerías servidas desde el propio sitio (no desde servidores de terceros)
+          mkdir -p sitio/vendor
+          cp app/www/vendor/firebase-app-compat.js app/www/vendor/firebase-auth-compat.js app/www/vendor/firebase-firestore-compat.js sitio/vendor/
+          cp app/node_modules/leaflet/dist/leaflet.js app/node_modules/leaflet/dist/leaflet.css sitio/vendor/
           echo "window.CONFIG.siteUrl='$SITE_URL';" >> sitio/config.js
           cp app/android/app/build/outputs/apk/debug/app-debug.apk sitio/RutaFija.apk
+          # Huella digital del APK para que cualquiera verifique que es el original
+          sha256sum sitio/RutaFija.apk | cut -d' ' -f1 > sitio/RutaFija.apk.sha256
+          echo "SHA-256: $(cat sitio/RutaFija.apk.sha256)"
 
       - uses: actions/upload-artifact@v4
         with:
