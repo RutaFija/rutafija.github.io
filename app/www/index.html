@@ -390,9 +390,9 @@ function update(){const D=NAV,{cum,man,stops}=D;
     if(d<=60&&!D.ann.has(k+'n')){D.ann.add(k+'n');say(mText(nm)+'.');}}
   for(const s of stops)if(!D.ann.has('s'+s[0])&&D.along>=cum[s[0]]-40){D.ann.add('s'+s[0]);say(`Parada: ${s[1]}.`);toast(`Parada: ${s[1]}`,6000);logEvent('stop',{label:s[1]});}
   /* Casetas: aviso al acercarse y registro al pasar */
-  for(const t of D.tolls){const d=cum[t.i]-D.along,k='t'+t.i,cs=t.c!=null?`, costo ${Math.round(t.c)} pesos`:'';
-    if(d<=2000&&d>500&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`Caseta ${t.n} en ${sayDist(d)}${cs}.`);toast(`Caseta ${t.n} en ${fmtDist(d)}${t.c!=null?` · $${t.c}`:''}`,6000);}
-    if(d<=30&&!D.ann.has(k+'p')){D.ann.add(k+'p');D.ann.add(k+'f');if(d>=-3000){D.tollsPassed.push(t);logEvent('toll',{label:t.n,cost:t.c??null});}}}
+  for(const t of D.tolls){const d=cum[t.i]-D.along,k='t'+t.i,cs='';
+    if(d<=2000&&d>500&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`Caseta ${t.n} en ${sayDist(d)}${cs}.`);toast(`Caseta ${t.n} en ${fmtDist(d)}`,6000);}
+    if(d<=30&&!D.ann.has(k+'p')){D.ann.add(k+'p');D.ann.add(k+'f');if(d>=-3000){D.tollsPassed.push(t);logEvent('toll',{label:t.n});}}}
   if(D.total-D.along<=D.arr){if(D.rep){enterGeo(D.lastP,hav(D.lastP,D.rep.ll));repUpdate(D.lastP,D.lastAcc,hav(D.lastP,D.rep.ll));return;}finish(true);return;}
   updateBar();}
 function updateBar(){const D=NAV,rem=Math.max(0,D.total-D.along),sec=D.R.d?D.R.d*rem/D.total:rem/8.3;
@@ -436,7 +436,7 @@ function finish(arrived){
   col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
   const hmm=ms=>new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
   const rows=[['Estado',D.checkIn?`Arribo confirmado en ${D.rep.label||'el punto de reporte'}`:D.inGeo?'Llegó a la zona del cliente, sin confirmar el reporte':D.geoOnly?'Terminada sin llegar a la zona del cliente':arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],
-    ...(D.inGeo?[['Ingreso a la zona',hmm(D.geoAt)],...(AP?[['Esperaste',AP.wait<60000?'menos de 1 min':`${Math.round(AP.wait/60000)} min`],['Saliste hacia el punto',hmm(AP.approachAt)]]:[]),['Reporte',D.checkIn?`${hmm(D.checkIn)} · a ${D.checkDist} m del punto`:'Sin confirmar'],['Caminaste',fmtDist(walk)]]:[]),['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno'],...(D.tolls.length?[['Casetas',`${report.tolls.n} de ${D.tolls.length} · $${report.tolls.cost}`]]:[])];
+    ...(D.inGeo?[['Ingreso a la zona',hmm(D.geoAt)],...(AP?[['Esperaste',AP.wait<60000?'menos de 1 min':`${Math.round(AP.wait/60000)} min`],['Saliste hacia el punto',hmm(AP.approachAt)]]:[]),['Reporte',D.checkIn?`${hmm(D.checkIn)} · a ${D.checkDist} m del punto`:'Sin confirmar'],['Caminaste',fmtDist(walk)]]:[]),['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno'],...(D.tolls.length?[['Casetas',`${report.tolls.n} de ${D.tolls.length}`]]:[])];
   if(D.geoOnly)rows.splice(rows.findIndex(r=>r[0]==='Ruta cubierta'));
   $('sumH').textContent=arrived?'¡Llegaste!':'Ruta terminada';
   $('sumT').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('');
