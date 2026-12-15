@@ -315,7 +315,8 @@ async function startNav(a){
   const geoOnly=R.k==='geo'&&!!rep;
   const C=geoOnly?[rep.ll]:dec(R.g),cum=cumul(C),total=cum[cum.length-1]||1,tol=R.t??10,arr=R.a||5;
   const man=JSON.parse(R.m||'[]').filter(m=>m[0]<C.length),stops=JSON.parse(R.s||'[]').filter(s=>s[0]<C.length);
-  const D=NAV={a,R,C,cum,total,tol,arr,man,stops,rep,geoOnly,trackT:[],inGeo:false,geoAt:0,geoIdx:0,repOk:false,checkIn:0,checkDist:null,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
+  let tolls=[];try{tolls=JSON.parse(R.tl||'[]').filter(t=>t.i<C.length);}catch(_){}
+  const D=NAV={tolls,tollsPassed:[],a,R,C,cum,total,tol,arr,man,stops,rep,geoOnly,trackT:[],inGeo:false,geoAt:0,geoIdx:0,repOk:false,checkIn:0,checkDist:null,seg:0,along:0,joined:false,resume:a.status==='active',off:false,offN:0,offT0:0,offMs:0,offCount:0,offAlong:0,maxDev:0,skipped:0,curDev:0,
     track:[],buf:[],seq:0,lastFlush:Date.now(),lastLive:0,lastP:null,lastAcc:0,t0:Date.now(),ann:new Set(),follow:true,mode:'',head:0,tgt:null,lastOffSay:0,watch:null,done:false};
   MV.line('route',C);MV.line('done',[]);MV.line('guide',[]);
   drawStatic(D);
@@ -388,6 +389,10 @@ function update(){const D=NAV,{cum,man,stops}=D;
     if(d<=400&&d>130&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`En ${sayDist(d)}, ${lcFirst(mText(nm))}.`);}
     if(d<=60&&!D.ann.has(k+'n')){D.ann.add(k+'n');say(mText(nm)+'.');}}
   for(const s of stops)if(!D.ann.has('s'+s[0])&&D.along>=cum[s[0]]-40){D.ann.add('s'+s[0]);say(`Parada: ${s[1]}.`);toast(`Parada: ${s[1]}`,6000);logEvent('stop',{label:s[1]});}
+  /* Casetas: aviso al acercarse y registro al pasar */
+  for(const t of D.tolls){const d=cum[t.i]-D.along,k='t'+t.i,cs=t.c!=null?`, costo ${Math.round(t.c)} pesos`:'';
+    if(d<=2000&&d>500&&!D.ann.has(k+'f')){D.ann.add(k+'f');say(`Caseta ${t.n} en ${sayDist(d)}${cs}.`);toast(`Caseta ${t.n} en ${fmtDist(d)}${t.c!=null?` · $${t.c}`:''}`,6000);}
+    if(d<=30&&!D.ann.has(k+'p')){D.ann.add(k+'p');D.ann.add(k+'f');if(d>=-3000){D.tollsPassed.push(t);logEvent('toll',{label:t.n,cost:t.c??null});}}}
   if(D.total-D.along<=D.arr){if(D.rep){enterGeo(D.lastP,hav(D.lastP,D.rep.ll));repUpdate(D.lastP,D.lastAcc,hav(D.lastP,D.rep.ll));return;}finish(true);return;}
   updateBar();}
 function updateBar(){const D=NAV,rem=Math.max(0,D.total-D.along),sec=D.R.d?D.R.d*rem/D.total:rem/8.3;
@@ -423,7 +428,7 @@ function finish(arrived){
   const cover=Math.max(0,D.along-D.skipped),pct=Math.min(100,Math.round(cover/D.total*100));
   let walk=0;if(D.inGeo)for(let i=D.geoIdx+1;i<D.track.length;i++)walk+=hav(D.track[i-1],D.track[i]);
   const AP=approach(D);
-  const report={wait:AP?AP.wait:null,approachAt:AP?AP.approachAt:null,park:AP&&AP.park?[+AP.park[0].toFixed(6),+AP.park[1].toFixed(6)]:null,geoIn:D.geoAt||null,checkIn:D.checkIn||null,checkDist:D.checkDist,walk:D.inGeo?Math.round(walk):null,arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped)};
+  const report={wait:AP?AP.wait:null,approachAt:AP?AP.approachAt:null,park:AP&&AP.park?[+AP.park[0].toFixed(6),+AP.park[1].toFixed(6)]:null,geoIn:D.geoAt||null,checkIn:D.checkIn||null,checkDist:D.checkDist,walk:D.inGeo?Math.round(walk):null,arrived,left:Math.round(Math.max(0,D.total-D.along)),pct,cover:Math.round(cover),driven:Math.round(driven),offCount:D.offCount,offMin:D.offCount?Math.max(1,Math.round(D.offMs/60000)):0,maxDev:Math.round(D.maxDev),skipped:Math.round(D.skipped),...(D.tolls.length?{tolls:{n:D.tollsPassed.length,cost:Math.round(D.tollsPassed.reduce((s,t)=>s+(t.c||0),0)*100)/100,plan:D.tolls.length}}:{})};
   flush(true);pushLive(true);logEvent(arrived?'arrived':'end');
   if(D.a.share){const n=D.track.length,step=Math.max(1,Math.ceil(n/500)),tr=[];for(let i=0;i<n;i+=step)tr.push(+D.track[i][0].toFixed(5),+D.track[i][1].toFixed(5));
     const F=firebase.firestore.Timestamp;pushTrack({endedAt:ST(),arrived:!!arrived,trail:tr,until:F.fromMillis(Date.now()+(D.a.share.hours||24)*3600e3),
@@ -431,7 +436,7 @@ function finish(arrived){
   col('assignments').doc(D.a.id).update({status:'done',endedAt:ST(),progress:pct,report}).catch(()=>{});
   const hmm=ms=>new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
   const rows=[['Estado',D.checkIn?`Arribo confirmado en ${D.rep.label||'el punto de reporte'}`:D.inGeo?'Llegó a la zona del cliente, sin confirmar el reporte':D.geoOnly?'Terminada sin llegar a la zona del cliente':arrived?'Llegaste al destino':`Terminada antes de llegar (faltaban ${report.left} m)`],
-    ...(D.inGeo?[['Ingreso a la zona',hmm(D.geoAt)],...(AP?[['Esperaste',AP.wait<60000?'menos de 1 min':`${Math.round(AP.wait/60000)} min`],['Saliste hacia el punto',hmm(AP.approachAt)]]:[]),['Reporte',D.checkIn?`${hmm(D.checkIn)} · a ${D.checkDist} m del punto`:'Sin confirmar'],['Caminaste',fmtDist(walk)]]:[]),['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno']];
+    ...(D.inGeo?[['Ingreso a la zona',hmm(D.geoAt)],...(AP?[['Esperaste',AP.wait<60000?'menos de 1 min':`${Math.round(AP.wait/60000)} min`],['Saliste hacia el punto',hmm(AP.approachAt)]]:[]),['Reporte',D.checkIn?`${hmm(D.checkIn)} · a ${D.checkDist} m del punto`:'Sin confirmar'],['Caminaste',fmtDist(walk)]]:[]),['Ruta cubierta',`${pct}% (${fmtDist(cover)} de ${fmtDist(D.total)})`],['Distancia recorrida',fmtDist(driven)],['Salidas de ruta',D.offCount?`${D.offCount} · ${report.offMin} min fuera`:'Ninguna'],['Tramos saltados',D.skipped>0?fmtDist(D.skipped):'Ninguno'],...(D.tolls.length?[['Casetas',`${report.tolls.n} de ${D.tolls.length} · $${report.tolls.cost}`]]:[])];
   if(D.geoOnly)rows.splice(rows.findIndex(r=>r[0]==='Ruta cubierta'));
   $('sumH').textContent=arrived?'¡Llegaste!':'Ruta terminada';
   $('sumT').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('');

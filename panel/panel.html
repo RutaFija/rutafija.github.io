@@ -168,6 +168,7 @@ body.expired #tabs button:not([data-t=don]){display:none}
 #ePts .mini{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
 #ePts .x{width:32px;height:32px;border:0;border-radius:8px;background:transparent;font-size:20px;cursor:pointer;color:var(--mut)}
 .pin span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:3px solid #fff;font:800 13px Overpass,sans-serif;color:#fff;background:#3b4247;box-shadow:0 2px 6px #0006}
+.pin.toll span{background:#e8890c;width:24px;height:24px;font-size:12px}.tgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}.tgrid label.f{margin-top:6px}.tgrid input{padding:8px!important}
 .pin.start span{background:var(--verde)}.pin.end span{background:var(--rojo)}.pin.stop span{background:var(--amarillo);color:#1c1f22}
 .drv span{display:block;width:max-content;transform:translate(-50%,-50%);padding:3px 9px;border-radius:99px;background:#12a35a;color:#fff;font:800 13px Overpass,sans-serif;border:2px solid #fff;box-shadow:0 2px 8px #0006;white-space:nowrap}
 .drv.off span{background:var(--rojo)}.drv.wait span{background:#b38a00}.drv.stale span{background:#6b747a}
@@ -182,7 +183,7 @@ body.expired #tabs button:not([data-t=don]){display:none}
     <div class="top"><span class="plate">Ruta</span><b id="accName"></b><button class="btn sm trial" id="trialBadge" hidden>Versión de prueba</button><a class="btn sm" href="manual-panel.html" target="_blank" rel="noopener">Manual</a><button class="btn sm" id="bOut">Salir</button></div>
     <button class="navbtn" id="navBtn" aria-expanded="false" aria-controls="tabs"><span aria-hidden="true">☰</span> <b id="navCur">En vivo</b> <span class="badge" id="navBadge" hidden></span><span class="chev" aria-hidden="true">▾</span></button>
     <nav class="tabs" id="tabs" hidden>
-      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Reportes</button><button data-t="cat">Catálogos</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Donativo</button>
+      <button data-t="live" class="on">En vivo</button><button data-t="routes">Rutas</button><button data-t="asg">Asignar</button><button data-t="hist">Reportes</button><button data-t="cat">Catálogos</button><button data-t="drv">Usuarios <span class="badge" id="reqN" hidden></span></button><button data-t="don" id="tabDon">Aportación</button>
     </nav>
 
     <div id="trialBar" hidden></div>
@@ -214,6 +215,12 @@ body.expired #tabs button:not([data-t=don]){display:none}
             <p class="note" id="rHint">Pulsa «Marcar punto en el mapa» y toca la caseta. También puedes usar el buscador y elegir «Reporte».</p>
           </div>
         </details>
+        <details id="tollBox" class="repbox ronly"><summary><b>Casetas</b> <span class="note" id="tollSum">(ninguna)</span></summary>
+          <label class="f">Ver costo para<select id="tTipo"></select></label>
+          <div class="tools"><button type="button" class="btn sm pri" id="tFind">Buscar casetas en la ruta</button></div>
+          <ul class="list" id="tList"></ul>
+          <p class="note">Casetas y tarifas oficiales: API de Ruteo SAKBÉ, INEGI (nombres: OpenStreetMap). Quita con × las que no sean de tu recorrido.</p>
+        </details>
         <ol id="ePts" class="ronly"></ol>
         <div class="tools ronly">
           <button class="btn sm" id="eUndo">Deshacer</button><button class="btn sm" id="eClear">Limpiar</button>
@@ -228,6 +235,7 @@ body.expired #tabs button:not([data-t=don]){display:none}
       <label class="f">Ruta<select id="gRoute"></select></label>
       <label class="f">Operador<select id="gDrv"></select></label>
       <div class="row2"><label class="f">Operación<select id="gOp"></select></label><label class="f">Unidad<select id="gUnit"></select></label></div>
+      <p class="note" id="gToll" style="margin:6px 0 0"></p>
       <div class="row2"><label class="f">Fecha<input type="date" id="gDate"></label><label class="f">Nota para el chofer<input id="gNote" maxlength="120" placeholder="Opcional"></label></div>
       <details class="repbox" id="gShareBox"><summary><b>Compartir seguimiento</b> <span class="note">(para personas sin cuenta, por ejemplo tu cliente)</span></summary>
         <label class="chk"><input type="checkbox" id="gShare"> Crear link de seguimiento en tiempo real</label>
@@ -262,14 +270,14 @@ body.expired #tabs button:not([data-t=don]){display:none}
       <div id="planBox" class="detail" style="margin-top:0"></div>
       <h3>Datos para depósito o transferencia</h3>
       <table class="bank"><tbody id="bank"></tbody></table>
-      <div class="tools"><button class="btn sm" id="bankCopy">Copiar datos</button><a class="btn sm pri" id="payLink" target="_blank" rel="noopener" hidden>Donar con tarjeta</a></div>
+      <div class="tools"><button class="btn sm" id="bankCopy">Copiar datos</button><a class="btn sm pri" id="payLink" target="_blank" rel="noopener" hidden>Aportar con tarjeta</a></div>
       <div class="adm">
-        <h3>Ya hice mi donativo</h3>
+        <h3>Ya hice mi aportación</h3>
         <form id="payForm">
           <div class="row2"><label class="f">Monto (MXN)<input id="pAmt" type="number" min="1" step="0.01" inputmode="decimal" required></label><label class="f">Fecha<input id="pDate" type="date" required></label></div>
           <label class="f">Folio, referencia o número de operación<input id="pRef" maxlength="60" required></label>
           <label class="f">Nota (opcional)<input id="pNote" maxlength="140"></label>
-          <button class="btn pri full" id="pGo" style="margin-top:12px">Avisar de mi donativo</button>
+          <button class="btn pri full" id="pGo" style="margin-top:12px">Avisar de mi aportación</button>
         </form>
         <ul class="list" id="payList" style="margin-top:8px"></ul>
       </div>
@@ -281,9 +289,9 @@ body.expired #tabs button:not([data-t=don]){display:none}
       <ul class="list" id="opList"></ul>
       <form class="srch" id="opForm" style="margin-top:8px"><input id="opName" maxlength="30" placeholder="Nueva operación" aria-label="Nueva operación"><button class="btn sm pri">Agregar</button></form>
       <h3>Unidades</h3>
-      <p class="note" style="margin-top:0">Tractocamiones, camiones o vehículos. Se asignan a cada viaje para poder filtrar los reportes por unidad.</p>
+      <p class="note" style="margin-top:0">Tractocamiones, camiones o vehículos. Se asignan a cada viaje para filtrar los reportes por unidad. El <b>tipo de unidad</b> (número de ejes) define el costo de casetas de cada viaje.</p>
       <ul class="list" id="unList"></ul>
-      <form id="unForm" style="margin-top:8px"><div class="row2"><input id="unName" maxlength="20" placeholder="Número económico" aria-label="Número económico" class="inp"><input id="unPlate" maxlength="12" placeholder="Placas (opcional)" aria-label="Placas" class="inp"></div><button class="btn sm pri" style="margin-top:8px">Agregar unidad</button></form>
+      <form id="unForm" style="margin-top:8px"><div class="row2"><input id="unName" maxlength="20" placeholder="Número económico" aria-label="Número económico" class="inp"><input id="unPlate" maxlength="12" placeholder="Placas (opcional)" aria-label="Placas" class="inp"></div><select id="unTipo" class="inp" style="margin-top:8px;width:100%" aria-label="Tipo de unidad" required></select><button class="btn sm pri" style="margin-top:8px">Agregar unidad</button></form>
     </div>
 
     <div class="tp" id="t-drv" hidden>
@@ -325,6 +333,18 @@ body.expired #tabs button:not([data-t=don]){display:none}
 <script>
 {
 const {hav,cumul,simplify,enc,dec,nearestIdx,fromSteps,geoTurns,mText,fmtDist,parseTrack,gpx}=RF;
+/* Tipos de unidad para casetas (clasificación vehicular de CAPUFE) */
+const TIPOS=[['A','Automóvil o pickup'],['B2','Autobús 2 ejes'],['B3','Autobús 3 ejes'],['B4','Autobús 4 ejes'],['C2','Camión 2 ejes (rabón, 3.5 t)'],['C3','Camión 3 ejes (torton)'],['C4','Camión 4 ejes'],['C5','5 ejes (tracto sencillo T3-S2)'],['C6','6 ejes (tracto T3-S3)'],['C7','7 ejes'],['C8','8 ejes'],['C9','9 ejes (full T3-S2-R4)']];
+const tipoOpts=(v,ph)=>(ph?`<option value="">${ph}</option>`:'')+TIPOS.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${k} · ${l}</option>`).join('');
+const money=n=>'$'+(+n||0).toLocaleString('es-MX',{maximumFractionDigits:2});
+/* Costo de una caseta para un tipo: primero el catálogo único (por ubicación), luego el precio que dio el INEGI al buscarla */
+const tollG=ll=>{let b=null,bd=400;DATA.tolls.forEach(x=>{const d=hav([x.lat,x.lng],ll);if(d<bd){bd=d;b=x;}});return b;};
+const tollCost=(t,tp)=>{if(!t||!tp)return null;const g=tollG(t.ll),v=g&&g.c?g.c[tp]:null;if(v!=null&&v!=='')return +v;const w=(t.cNew||t.c||{})[tp];return w==null||w===''?null:+w;};
+const TOLL_MSG='Algunas casetas aún no muestran su costo. Ya estamos trabajando para resolverlo.';
+/* Aviso al super administrador (uno por ruta y día) */
+const TA_SENT=new Set();
+function tollAlert(route,detail){if(!ACC||!U)return;const id=(ACC+'_'+today()+'_'+route).normalize('NFD').replace(/[^\w-]+/g,'-').slice(0,140);if(TA_SENT.has(id+detail))return;TA_SENT.add(id+detail);
+  db.doc('tollAlerts/'+id).set({acc:ACC,accName:(U.accName||'').slice(0,80),route:String(route||'').slice(0,80),detail:String(detail||'').slice(0,300),by:(U.name||'').slice(0,60),ts:ST()},{merge:true}).catch(()=>{});}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t,alert=false,ms=4000){const el=$('toast');el.textContent=t;el.className=alert?'on alert':'on';clearTimeout(toast.h);toast.h=setTimeout(()=>el.className='',ms);}
@@ -413,7 +433,7 @@ async function boot(u){
   startCore();
   if(EXPIRED){tab('don');return;}
   startData();tab('live');
-  if(!T.pro&&T.left<=7)setTimeout(()=>toast(T.left<=1?'Tu prueba gratis termina hoy. Activa la versión completa en la pestaña Donativo.':`Te quedan ${T.left} días de prueba gratis.`,true,9000),1200);
+  if(!T.pro&&T.left<=7)setTimeout(()=>toast(T.left<=1?'Tu prueba gratis termina hoy. Activa la versión completa en la pestaña Aportación.':`Te quedan ${T.left} días de prueba gratis.`,true,9000),1200);
 }
 
 /* ---------- Mapa ---------- */
@@ -425,7 +445,7 @@ function drawRoute(group,C,color='#12a35a'){const c=L.polyline(C,{color:'#06341d
   if(C.length){L.circleMarker(C[0],{radius:7,color:'#fff',weight:3,fillColor:'#0a6b3c',fillOpacity:1}).addTo(group);L.circleMarker(C[C.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#d3302f',fillOpacity:1}).addTo(group);}return c;}
 
 /* ---------- Datos en tiempo real ---------- */
-const DATA={users:[],drivers:[],routes:[],live:{},events:[],todayAsg:[]};
+const DATA={users:[],drivers:[],routes:[],live:{},events:[],todayAsg:[],tolls:[]};
 const drvName=uid=>DATA.drivers.find(d=>d.id===uid)?.name||'Chofer';
 let ACCD={},EXPIRED=false;const PRO=()=>(ACCD.plan||'pro')==='pro';
 const DAY=864e5,TRIAL_DAYS=30,GRACE_DAYS=15;
@@ -452,6 +472,7 @@ function startData(){
     if(!firstU&&U.role==='admin')s.docChanges().forEach(ch=>{const x=ch.doc.data();if(ch.type==='added'&&x.status==='pending')toast(`${x.name} pidió acceso como ${x.role==='driver'?'operador':'usuario del panel'}. Revísalo en Usuarios.`,true,8000);});
     firstU=false;renderDrivers();fillSelects();renderLive();},e=>toast(errMsg(e),true)));
   unsubs.push(col('routes').onSnapshot(s=>{DATA.routes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));renderRoutes();fillSelects();}));
+  unsubs.push(db.collection('tolls').onSnapshot(s=>{DATA.tolls=s.docs.map(d=>({id:d.id,...d.data()}));tollPreview();if(!$('editor').hidden)renderTolls();},()=>{}));
   unsubs.push(col('live').onSnapshot(s=>{s.docs.forEach(d=>DATA.live[d.id]=d.data());renderLive();renderEvents();}));
   let first=true;
   unsubs.push(col('events').orderBy('ts','desc').limit(40).onSnapshot(s=>{
@@ -507,8 +528,8 @@ function focusDriver(uid){const l=DATA.live[uid];viewL.clearLayers();
   if(l?.active&&(l.status==='geo'||l.status==='go')&&a?.route?.rep){try{const R=JSON.parse(a.route.rep);map.fitBounds(L.latLngBounds([[l.lat,l.lng],R.ll]).pad(.6),{maxZoom:18});return;}catch(_){}}
   if(l?.active)map.setView([l.lat,l.lng],15);else if(a?.route?.g)map.fitBounds(L.polyline(dec(a.route.g)).getBounds(),{padding:[30,30]});else toast('Ese chofer no tiene ruta activa.');}
 $('liveList').onclick=e=>{const li=e.target.closest('[data-uid]');if(li)focusDriver(li.dataset.uid);};
-const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar',geo_in:'entró a la zona del cliente',checkin:'se reportó en el punto del cliente'};
-function evLi(e,showRoute=true){return `<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'||e.type==='checkin'?'ok':e.type==='geo_in'?'geo':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}${e.type==='checkin'&&e.label?` (${esc(e.label)}${e.dist!=null?`, a ${e.dist} m`:''})`:''}</div><div class="s">${showRoute?esc(e.routeName)+' · ':''}${evT(e)}</div></div></li>`;}
+const EV={off:'salió de la ruta',back:'regresó a la ruta',arrived:'llegó al destino',start:'inició la ruta',stop:'llegó a la parada',end:'terminó la ruta antes de llegar',geo_in:'entró a la zona del cliente',checkin:'se reportó en el punto del cliente',toll:'pasó la caseta'};
+function evLi(e,showRoute=true){return `<li class="item"><span class="dot ${e.type==='off'?'off':e.type==='back'||e.type==='arrived'||e.type==='checkin'?'ok':e.type==='geo_in'?'geo':''}"></span><div class="grow"><div class="t">${esc(e.driverName)} ${EV[e.type]||esc(e.type)}${e.type==='stop'&&e.label?`: ${esc(e.label)}`:''}${e.type==='checkin'&&e.label?` (${esc(e.label)}${e.dist!=null?`, a ${e.dist} m`:''})`:''}${e.type==='toll'&&e.label?` ${esc(e.label)}${e.cost!=null?` (${money(e.cost)})`:''}`:''}</div><div class="s">${showRoute?esc(e.routeName)+' · ':''}${evT(e)}</div></div></li>`;}
 function evT(e){return e.ts?e.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
 /* Alertas agrupadas por recorrido: los que siguen en curso se ven abiertos; los terminados se comprimen en una línea. */
 function evActive(g){if(g.some(e=>e.type==='arrived'||e.type==='end'))return false;const L=DATA.live[g[0].driverUid];
@@ -536,7 +557,7 @@ $('rList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)retur
     const C=dec(r.g);drawRoute(viewL,C);drawRepPt(viewL,r.rep);map.fitBounds(L.polyline(C).getBounds(),{padding:[30,30]});}};
 
 /* Editor de ruta */
-const E={id:null,kind:'route',pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false,rep:null,picking:false};
+const E={tolls:[],tPick:false,id:null,kind:'route',pts:[],imported:null,coords:[],cum:[0],man:[],dur:0,req:0,hist:[],wIdx:[],destOnly:false,rep:null,picking:false};
 const markers=L.layerGroup().addTo(editL),turnsL=L.layerGroup().addTo(editL),
   eCas=L.polyline([],{color:'#06341d',weight:10,opacity:.85,interactive:false}).addTo(editL),
   eLine=L.polyline([],{color:'#12a35a',weight:7,bubblingMouseEvents:false}).addTo(editL),
@@ -548,17 +569,17 @@ $('bNewGeo').onclick=()=>openEditor(null,'geo');
 function openEditor(r,kind){Object.assign(E,{kind:r?.kind||kind||'route',id:r?.id||null,pts:r?.pts?JSON.parse(r.pts):[],imported:null,coords:[],man:[],dur:0,hist:[],wIdx:[],destOnly:false});
   if(r&&!E.pts.length){E.imported=dec(r.g);}
   $('eName').value=r?.name||'';$('eTol').value=String(r?.tol??10);$('eArr').value=String(r?.arr||5);
-  loadRep(r?.rep?JSON.parse(r.rep):null);
+  loadRep(r?.rep?JSON.parse(r.rep):null);E.tPick=false;try{E.tolls=r?.tl?JSON.parse(r.tl):[];}catch(_){E.tolls=[];}$('tollBox').open=false;renderTolls();
   $('rBrowse').hidden=true;$('editor').hidden=false;viewL.clearLayers();sMark.clearLayers();$('sRes').innerHTML='';$('sQ').value='';editL.addTo(map);
   const geo=E.kind==='geo';$('editor').classList.toggle('geo',geo);$('eSave').textContent=geo?'Guardar geocerca':'Guardar ruta';
   $('eName').placeholder=geo?'Ej. Reporte en Cliente Norte':'Reparto zona norte';$('eNameL').textContent=geo?'Nombre de la geocerca':'Nombre de la ruta';
-  if(geo){E.pts=[];E.imported=null;eCas.setLatLngs([]);eLine.setLatLngs([]);turnsL.clearLayers();markers.clearLayers();$('ePts').innerHTML='';
+  if(geo){E.tolls=[];renderTolls();E.pts=[];E.imported=null;eCas.setLatLngs([]);eLine.setLatLngs([]);turnsL.clearLayers();markers.clearLayers();$('ePts').innerHTML='';
     $('rOn').checked=true;$('rCfg').hidden=false;$('repBox').open=true;drawRep();
     $('eHint').textContent='Geocerca sin ruta: el operador va por su camino. Toca el mapa (o usa el buscador → Reporte) para marcar el punto exacto donde se reporta. La app medirá cuándo entra a la zona, cuánto espera y cuándo camina a reportarse.';
     $('eSave').disabled=!E.rep;if(E.rep)map.fitBounds(L.latLng(E.rep.ll).toBounds(E.rep.r*2.4),{padding:[30,30]});return;}
   setHint();renderPts();recompute().then(()=>{if(E.coords.length>1)map.fitBounds(eLine.getBounds(),{padding:[30,30]});});}
 function setHint(){$('eHint').textContent=E.imported?'Ruta importada: el trazo se conserva tal cual. Para moverla o agregarle puntos, pulsa «Convertir en puntos editables».':HINT;$('eConv').hidden=!E.imported;}
-function closeEditor(){$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
+function closeEditor(){E.tPick=false;$('editor').hidden=true;$('rBrowse').hidden=false;map.removeLayer(editL);}
 $('eCancel').onclick=closeEditor;
 const r6=ll=>[+(+ll[0]).toFixed(6),+(+ll[1]).toFixed(6)];
 function snap(){E.hist.push(JSON.stringify({pts:E.pts,destOnly:E.destOnly}));if(E.hist.length>50)E.hist.shift();}
@@ -662,20 +683,102 @@ async function recompute(){const my=++E.req;$('eSave').disabled=true;let raw=[],
   E.man.slice(0,-1).forEach(m=>L.circleMarker(E.coords[m[0]],{radius:5,color:'#1c1f22',weight:2,fillColor:'#f6c445',fillOpacity:1}).bindTooltip(esc(mText(m))).addTo(turnsL));
   const tot=E.cum[E.cum.length-1];
   $('eStats').innerHTML=E.coords.length>1?`<b>${fmtDist(tot)}</b>${E.dur?` · ~${Math.round(E.dur/60)} min sin tráfico`:''} · ${E.man.length-1} indicaciones`:(E.pts.length===1?'Marca al menos otro punto.':'');
-  $('eSave').disabled=E.coords.length<2;}
+  tollsRefit();$('eSave').disabled=E.coords.length<2;}
 $('eSave').onclick=async()=>{
   const name=$('eName').value.trim();if(!name){toast(E.kind==='geo'?'Ponle nombre a la geocerca.':'Ponle nombre a la ruta.',true);$('eName').focus();return;}
   if(E.kind==='geo'){if(!E.rep){toast('Marca el punto de reporte en el mapa.',true);return;}
-    const doc={kind:'geo',name,rep:JSON.stringify(E.rep),g:'',m:'[]',s:'[]',pts:'',dest:'',tol:0,arr:0,dur:0,dist:0,updatedAt:ST()};$('eSave').disabled=true;
+    const doc={kind:'geo',tl:'[]',name,rep:JSON.stringify(E.rep),g:'',m:'[]',s:'[]',pts:'',dest:'',tol:0,arr:0,dur:0,dist:0,updatedAt:ST()};$('eSave').disabled=true;
     try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Geocerca guardada');audit('route_save',name+' (geocerca)');closeEditor();}catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}return;}
   let from=0;const stops=[];
   E.pts.forEach((p,i)=>{if(i>0&&i<E.pts.length-1&&p.stop){const k=nearestIdx(E.coords,p.ll,from);from=k;stops.push([k,p.label.trim()||`Parada ${stops.length+1}`]);}});
   if($('rOn').checked&&!E.rep){toast('Marca el punto de reporte o desactiva «Reporte en cliente».',true);return;}
   const doc={name,tol:+$('eTol').value,arr:+$('eArr').value,rep:$('rOn').checked&&E.rep?JSON.stringify(E.rep):'',g:enc(E.coords),m:JSON.stringify(E.man),s:JSON.stringify(stops),pts:E.imported?'':JSON.stringify(E.pts),dest:E.imported?'':(E.pts[E.pts.length-1]?.label.trim()||''),dur:E.dur,dist:Math.round(E.cum[E.cum.length-1]),updatedAt:ST()};
   $('eSave').disabled=true;
-  try{if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');audit('route_save',name);closeEditor();}
+  try{doc.tl=await saveTolls();if(E.id)await col('routes').doc(E.id).set(doc,{merge:true});else await col('routes').add({...doc,createdAt:ST()});toast('Ruta guardada');audit('route_save',name);closeEditor();}
   catch(er){toast(errMsg(er),true);$('eSave').disabled=false;}};
 
+/* ---------- Casetas en la ruta ---------- */
+const tollL=L.layerGroup().addTo(editL);
+$('tTipo').innerHTML=tipoOpts('C5');
+function onRoute(C,cum,ll){let b={i:0,d:Infinity,at:0};for(let k=0;k<C.length-1;k++){const q=RF.segInfo(ll,C[k],C[k+1]);if(q.d<b.d)b={i:q.t>.5?k+1:k,d:q.d,at:cum[k]+q.t*(cum[k+1]-cum[k])};}return b;}
+function tollsRefit(){if(E.kind==='geo'||E.coords.length<2){renderTolls();return;}let lost=0;
+  E.tolls=E.tolls.map(t=>{const o=onRoute(E.coords,E.cum,t.ll);if(o.d>400){lost++;return null;}return {...t,i:o.i,at:o.at};}).filter(Boolean).sort((a,b)=>a.at-b.at);
+  if(lost)toast(`${lost} caseta(s) quedaron lejos de la nueva ruta y se quitaron.`,true);renderTolls();}
+function renderTolls(){tollL.clearLayers();const t=$('tTipo').value;let tot=0,miss=0;
+  E.tolls.forEach(x=>{const c=tollCost(x,t);if(c==null)miss++;else tot+=c;
+    L.marker(x.ll,{icon:L.divIcon({className:'pin toll',html:'<span>$</span>',iconSize:[24,24],iconAnchor:[12,12]}),interactive:true}).bindTooltip(esc(x.n)).addTo(tollL);});
+  $('tList').innerHTML=E.tolls.map((x,k)=>{const c=tollCost(x,t);return `<li class="item" data-k="${k}"><span class="pin toll"><span>$</span></span><div class="grow"><div class="t" style="font-size:15px">${esc(x.n)}</div><div class="s">km ${((x.at||0)/1000).toFixed(1)} · ${c==null?'<span style="color:var(--rojo)">costo pendiente</span>':money(c)}</div></div><button type="button" class="btn sm" data-tx="1" aria-label="Quitar caseta">×</button></li>`;}).join('')||'<li class="empty">Sin casetas en esta ruta.</li>';
+  $('tollSum').textContent=E.tolls.length?`· ${E.tolls.length} · ${money(tot)} (${t})${miss?` · ${miss} pendiente(s)`:''}`:'(ninguna)';
+  if(!$('tMsg'))$('tList').insertAdjacentHTML('afterend','<p class="note" id="tMsg" style="color:var(--rojo)" hidden></p>');$('tMsg').textContent=TOLL_MSG;$('tMsg').hidden=!miss;}
+$('tTipo').onchange=renderTolls;
+$('tList').onclick=e=>{if(!e.target.dataset.tx)return;E.tolls.splice(+e.target.closest('li').dataset.k,1);renderTolls();};
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+/* API de Ruteo SAKBÉ (INEGI): casetas oficiales y su costo por tipo de vehículo */
+const SAKBE='https://gaia.inegi.org.mx/sakbe_v3.1/',TV={A:1,B2:2,B3:3,B4:4,C2:5,C3:6,C4:7,C5:8,C6:9,C7:10,C8:11,C9:12};
+const hasSakbe=()=>!!(CONFIG.sakbeKey||'').trim();
+async function sk(m,params){const r=await fetch(SAKBE+m,{method:'POST',body:new URLSearchParams({...params,type:'json',key:CONFIG.sakbeKey.trim()})});
+  if(!r.ok)throw new Error('INEGI '+r.status);const j=await r.json();if(j.response&&(j.response.success===false||j.response.succes===false))throw new Error(j.response.message||'INEGI');return j.data;}
+const gj=g=>typeof g==='string'?JSON.parse(g):g;
+async function skLine(ll){const d=await sk('buscalinea',{x:ll[1].toFixed(6),y:ll[0].toFixed(6),escala:100000});const L_=Array.isArray(d)?d[0]:d;if(!L_||L_.id_routing_net==null)throw new Error('sin línea');return L_;}
+/* Puntos de paso para consultar a INEGI: los puntos de la ruta o, si es importada, muestras cada ~150 km */
+function routeAnchors(pts,C){let P=(pts||[]).map(p=>p.ll||p);
+  if(P.length<2&&C&&C.length>1){const cum=cumul(C),tot=cum[cum.length-1],n=Math.max(1,Math.ceil(tot/150000));P=[];for(let k=0;k<=n;k++){const d=tot*k/n;let i=0;while(i<C.length-1&&cum[i]<d)i++;P.push(C[i]);}}
+  if(P.length>8){const mid=P.slice(1,-1),step=mid.length/6;P=[P[0],...Array.from({length:6},(_,k)=>mid[Math.floor(k*step)]),P[P.length-1]];}
+  return P;}
+async function skTolls(P,tipos,prog){const lines=[];for(const p of P){try{lines.push(await skLine(p));}catch(_){}}
+  if(lines.length<2)throw new Error('INEGI no encontró carreteras cerca de los puntos de la ruta');
+  const out=[];let k=0;const tot=(lines.length-1)*tipos.length*2;
+  for(let i=0;i<lines.length-1;i++){const a=lines[i],b=lines[i+1];
+    for(const t of tipos)for(const m of ['detalle_c','detalle_o']){prog&&prog(++k,tot);let d;
+      try{d=await sk(m,{id_i:a.id_routing_net,source_i:a.source,target_i:a.target,id_f:b.id_routing_net,source_f:b.source,target_f:b.target,v:TV[t]});}catch(_){continue;}
+      (Array.isArray(d)?d:[]).forEach(s_=>{if(!s_.punto_caseta)return;let g;try{g=gj(s_.punto_caseta);}catch(_){return;}const co=g&&g.coordinates;if(!co)return;
+        const c=parseFloat(s_.costo_caseta);out.push({ll:[+co[1],+co[0]],t,c:isFinite(c)?c:null,dir:String(s_.direccion||'')});});}}
+  const G=[];out.forEach(o=>{let g=G.find(x=>hav(x.ll,o.ll)<300);if(!g){g={ll:o.ll,c:{},dir:o.dir};G.push(g);}if(o.c!=null&&g.c[o.t]==null)g.c[o.t]=o.c;});
+  return G;}
+const unitTipos=extra=>[...new Set([...UNITS().map(u=>u.tipo).filter(Boolean),...(extra?[extra]:[])])];
+async function osmTolls(C){let tol=15,S;do{S=simplify(C,tol);tol*=1.6;}while(S.length>250);const rad=Math.min(400,Math.round(60+tol/1.6));
+  const line=S.map(p=>p[0].toFixed(5)+','+p[1].toFixed(5)).join(',');
+  const q=`[out:json][timeout:50];(node["barrier"="toll_booth"](around:${rad},${line});way["barrier"="toll_booth"](around:${rad},${line}););out center tags;`;
+  for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(r.ok)return ((await r.json()).elements||[]).map(el=>({ll:[el.lat??el.center?.lat,el.lon??el.center?.lon],n:((el.tags||{}).name||(el.tags||{})['name:es']||'').trim()})).filter(x=>x.ll[0]!=null);}catch(_){}}
+  throw new Error('osm');}
+$('tFind').onclick=async()=>{if(E.coords.length<2){toast('Primero traza la ruta.',true);return;}
+  if(!hasSakbe()){tollAlert($('eName').value||'Ruta nueva','Búsqueda de casetas no disponible (servicio INEGI sin configurar).');toast('La búsqueda de casetas no está disponible en este momento. Ya estamos trabajando para resolverlo.',true,9000);return;}
+  const b=$('tFind'),lbl=b.textContent;b.disabled=true;b.textContent='Buscando…';
+  let sak=null,osm=null,sakErr='';
+  if(hasSakbe()){const tipos=unitTipos($('tTipo').value);
+    try{sak=await skTolls(routeAnchors(E.imported?null:E.pts,E.coords),tipos,(k,n)=>{b.textContent=`Consultando INEGI ${k}/${n}…`;});}catch(er){sakErr=er.message||'error';}}
+  b.textContent='Buscando nombres…';try{osm=await osmTolls(E.coords);}catch(_){}
+  const found=[];
+  (sak||[]).forEach(x=>{const o=onRoute(E.coords,E.cum,x.ll);if(o.d<=300)found.push({ll:x.ll,at:o.at,i:o.i,c:x.c,dir:x.dir,src:'INEGI'});});
+  (osm||[]).forEach(x=>{const o=onRoute(E.coords,E.cum,x.ll);if(o.d<=70)found.push({ll:x.ll,at:o.at,i:o.i,n:x.n});});
+  DATA.tolls.forEach(x=>{const o=onRoute(E.coords,E.cum,[x.lat,x.lng]);if(o.d<=150)found.push({ll:[x.lat,x.lng],at:o.at,i:o.i,n:x.name,id:x.id});});
+  found.sort((a,c)=>a.at-c.at);const cl=[];found.forEach(f=>{const g=cl[cl.length-1];if(g&&f.at-g[g.length-1].at<1500)g.push(f);else cl.push([f]);});
+  let add=0,priced=0;
+  cl.forEach(g=>{if(!g.some(x=>x.src||x.id))return;const ine=g.find(x=>x.src),cat=g.find(x=>x.id)||(DATA.tolls.find(x=>g.some(f=>hav([x.lat,x.lng],f.ll)<400))),nm=g.find(x=>x.n&&!x.id);
+    const base=ine||g[0],at=base.at;
+    const name=cat?.name||nm?.n||(ine&&/caseta|plaza|cobro/i.test(ine.dir)?ine.dir.replace(/^.*?(caseta|plaza)/i,'$1').slice(0,80):'')||`Caseta km ${Math.round(at/1000)}`;
+    const cNew=ine&&Object.keys(ine.c).length?ine.c:null;if(cNew)priced++;
+    const ex=E.tolls.find(t=>Math.abs(t.at-at)<1500);
+    if(ex){if(cNew)ex.cNew=cNew;return;}
+    const ll=cat?[cat.lat,cat.lng]:[+base.ll[0].toFixed(6),+base.ll[1].toFixed(6)];
+    E.tolls.push({id:cat?.id||null,n:name,ll,i:base.i,at,cNew});add++;});
+  tollsRefit();$('tollBox').open=true;b.disabled=false;b.textContent=lbl;
+  const tipos=unitTipos($('tTipo').value),pend=E.tolls.filter(x=>tipos.some(tp=>tollCost(x,tp)==null)).length;
+  if(!sak){tollAlert($('eName').value||'Ruta nueva',`No respondió INEGI al buscar casetas (${sakErr}).`);toast('No fue posible obtener las casetas y sus costos en este momento. Ya estamos trabajando para resolverlo.',true,9000);return;}
+  if(pend)tollAlert($('eName').value||'Ruta nueva',`${pend} caseta(s) sin costo para ${tipos.join(', ')}.`);
+  toast((add?`Encontré ${add} caseta(s) nueva(s) en la ruta.`:'No encontré casetas nuevas en la ruta.')+(pend?' '+TOLL_MSG:''),!!pend,9000);};
+async function saveTolls(){return JSON.stringify(E.tolls.map(t=>{const c=t.cNew||t.c||null;return {n:(t.n||'').slice(0,80),ll:[+(+t.ll[0]).toFixed(6),+(+t.ll[1]).toFixed(6)],i:t.i,at:Math.round(t.at||0),...(c?{c}:{})};}));}
+/* Costo de casetas de una ruta para una unidad */
+function tollSnap(r,unitId){let L_=[];try{L_=r&&r.kind!=='geo'&&r.tl?JSON.parse(r.tl):[];}catch(_){}
+  const u=UNITS().find(x=>x.id===unitId),tipo=u?.tipo||'';let total=0,miss=0;
+  const tl=L_.map(t=>{const c=tipo?tollCost(t,tipo):null;if(c==null)miss++;else total+=c;return {i:t.i,n:t.n,c};});
+  return {tl:JSON.stringify(tl),info:L_.length?{tipo,n:L_.length,total:Math.round(total*100)/100,miss}:null,u};}
+function tollPreview(){const el=$('gToll');if(!el)return;const r=DATA.routes.find(x=>x.id===$('gRoute').value),S=tollSnap(r,$('gUnit').value);
+  if(!S.info){el.textContent='';return;}
+  el.innerHTML=!S.u?`Casetas: ${S.info.n} en la ruta · elige la unidad para ver el costo.`:!S.info.tipo?`<span style="color:var(--rojo)">La unidad ${esc(S.u.name)} no tiene tipo; asígnalo en Catálogos para calcular casetas.</span>`:
+    `Casetas: <b>${S.info.n} · ${money(S.info.total)}</b> (tarifa ${esc(S.info.tipo)})${S.info.miss?`<br><span style="color:var(--rojo)">⚠ ${TOLL_MSG}</span>`:''}`;
+  if(S.info.miss&&S.info.tipo&&r)tollAlert(r.name,`${S.info.miss} de ${S.info.n} caseta(s) sin costo para ${S.info.tipo}.`);}
+['gRoute','gUnit','gDrv'].forEach(id=>$(id).addEventListener('change',()=>setTimeout(tollPreview,0)));
 /* ---------- Asignar ---------- */
 function fillSelects(){
   const rs=DATA.routes.map(r=>`<option value="${esc(r.id)}">${r.kind==='geo'?'📍 ':''}${esc(r.name)} · ${r.kind==='geo'?'geocerca':fmtDist(r.dist||0)}</option>`).join('');
@@ -687,6 +790,7 @@ function fillSelects(){
   keep2('gOp','<option value="">Sin operación</option>'+ops);keep2('gUnit','<option value="">Sin unidad</option>'+uns);
   keep2('hOp','<option value="">Todas</option>'+ops);keep2('hUnit','<option value="">Todas</option>'+uns);
   if($('gDrv').value&&!$('gOp').dataset.touched){const d=DATA.drivers.find(x=>x.id===$('gDrv').value);if(d){if(!$('gOp').value)$('gOp').value=d.op||'';if(!$('gUnit').value)$('gUnit').value=d.unit||'';}}
+  setTimeout(tollPreview,0);
   const hv=$('hDrv').value;$('hDrv').innerHTML='<option value="">Todos</option>'+DATA.drivers.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');$('hDrv').value=hv;
 }
 $('gDate').value=$('gDay').value=today();
@@ -694,10 +798,11 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   if(!r||!d){toast('Elige ruta y chofer.',true);return;}
   $('gGo').disabled=true;
   const sh=$('gShare').checked?{when:$('gWhen').value,hours:+$('gHours').value,wa:splitList($('gWa').value,'tel'),mail:splitList($('gMail').value,'mail')}:null;
-  try{const ref=await col('assignments').add({routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
+  const TS=tollSnap(r,$('gUnit').value);
+  try{const ref=await col('assignments').add({...(TS.info?{tolls:TS.info}:{}),routeId:r.id,routeName:r.name,driverUid:d.id,driverName:d.name,date:$('gDate').value||today(),note:$('gNote').value.trim(),status:'pending',createdAt:ST(),
       opId:$('gOp').value||'',opName:opName($('gOp').value),unitId:$('gUnit').value||'',unitName:unitName($('gUnit').value),
       ...(sh?{share:sh,sharePending:sh.when!=='assign'}:{}),
-      route:{k:r.kind||'route',n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,rep:r.rep||'',d:r.dur||0,dist:r.dist||0,e:r.dest||''}});
+      route:{k:r.kind||'route',n:r.name,g:r.g,m:r.m,s:r.s,t:r.tol??10,a:r.arr||5,rep:r.rep||'',d:r.dur||0,dist:r.dist||0,e:r.dest||'',tl:TS.tl}});
     if(sh){const a={id:ref.id,routeName:r.name,driverUid:d.id,driverName:d.name,unitName:unitName($('gUnit').value),date:$('gDate').value||today(),share:sh,route:{k:r.kind||'route',g:r.g,rep:r.rep||''}};await createTrack(a);
       if(sh.when==='assign')openShare(a,'link');}
     toast(`Ruta asignada a ${d.name}. Le aparecerá en su app.`);audit('asg_new',`${r.name} · ${d.name} · ${$('gDate').value||today()}`);$('gNote').value='';$('gDay').value=$('gDate').value;renderAsg();}
@@ -705,20 +810,21 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   $('gGo').disabled=false;};
 /* ---------- Bitácora de cambios (auditoría) ---------- */
 function audit(action,detail){if(!ACC||!U)return;col('audit').add({by:U.uid,byName:U.name||'',action,detail:String(detail||'').slice(0,300),ts:ST()}).catch(()=>{});}
-const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
+const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',tolls:'Editó tarifa de caseta',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
 function loadAudit(){if(U.role!=='admin')return;unsubs.push(col('audit').orderBy('ts','desc').limit(60).onSnapshot(s=>{
   $('audBox').hidden=false;$('audList').innerHTML=s.docs.map(d=>{const x=d.data();return `<li class="item"><div class="grow"><div class="t" style="font-size:14px">${esc(AUD[x.action]||x.action)}${x.detail?`: ${esc(x.detail)}`:''}</div><div class="s">${esc(x.byName)} · ${x.ts?x.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`;}).join('')||'<li class="empty">Sin cambios registrados.</li>';},()=>{}));}
 /* ---------- Catálogos: operaciones y unidades ---------- */
 const newId=n=>(n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'x')+'-'+Math.random().toString(36).slice(2,6);
 async function saveCat(field,list){try{await db.doc('accounts/'+ACC).update({[field]:list});audit(field,list.map(x=>x.name).join(', '));}catch(er){toast(errMsg(er),true);}}
 function useCount(field,id){return DATA.users.filter(u=>u[field==='ops'?'op':'unit']===id).length;}
-function renderCat(){if(!$('opList'))return;
+$('unTipo').innerHTML=tipoOpts('','Tipo de unidad (para casetas)');
+function renderCat(){if(!$('opList'))return;tollPreview();
   $('opList').innerHTML=OPS().map(o=>`<li class="item" data-id="${esc(o.id)}"><div class="grow"><input class="inp" data-f="ops" value="${esc(o.name)}" maxlength="30" aria-label="Nombre de la operación"><div class="s">${useCount('ops',o.id)} operador(es)</div></div><button class="btn sm" data-del="ops" aria-label="Quitar operación">×</button></li>`).join('')||'<li class="empty">Sin operaciones.</li>';
-  $('unList').innerHTML=UNITS().map(u=>`<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="row2"><input class="inp" data-f="units" data-k="name" value="${esc(u.name)}" maxlength="20" aria-label="Número económico"><input class="inp" data-f="units" data-k="plate" value="${esc(u.plate||'')}" maxlength="12" placeholder="Placas" aria-label="Placas"></div></div><button class="btn sm" data-del="units" aria-label="Quitar unidad">×</button></li>`).join('')||'<li class="empty">Aún no hay unidades.</li>';}
+  $('unList').innerHTML=UNITS().map(u=>`<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="row2"><input class="inp" data-f="units" data-k="name" value="${esc(u.name)}" maxlength="20" aria-label="Número económico"><input class="inp" data-f="units" data-k="plate" value="${esc(u.plate||'')}" maxlength="12" placeholder="Placas" aria-label="Placas"></div><select class="inp" data-f="units" data-k="tipo" style="margin-top:6px;width:100%${u.tipo?'':';border-color:var(--rojo)'}" aria-label="Tipo de unidad">${tipoOpts(u.tipo||'','Elige el tipo de unidad (para casetas)')}</select></div><button class="btn sm" data-del="units" aria-label="Quitar unidad">×</button></li>`).join('')||'<li class="empty">Aún no hay unidades.</li>';}
 $('opForm').onsubmit=e=>{e.preventDefault();const n=$('opName').value.trim();if(!n)return;if(OPS().some(o=>o.name.toLowerCase()===n.toLowerCase())){toast('Esa operación ya existe.',true);return;}
   saveCat('ops',[...OPS(),{id:newId(n),name:n}]);$('opName').value='';toast(`Operación «${n}» agregada`);};
 $('unForm').onsubmit=e=>{e.preventDefault();const n=$('unName').value.trim();if(!n)return;if(UNITS().some(u=>u.name.toLowerCase()===n.toLowerCase())){toast('Esa unidad ya existe.',true);return;}
-  saveCat('units',[...UNITS(),{id:newId(n),name:n,plate:$('unPlate').value.trim().toUpperCase()}]);$('unName').value=$('unPlate').value='';toast(`Unidad ${n} agregada`);};
+  if(!$('unTipo').value){toast('Elige el tipo de unidad.',true);return;}saveCat('units',[...UNITS(),{id:newId(n),name:n,plate:$('unPlate').value.trim().toUpperCase(),tipo:$('unTipo').value}]);$('unTipo').value='';$('unName').value=$('unPlate').value='';toast(`Unidad ${n} agregada`);};
 $('t-cat').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('[data-id]').dataset.id,v=e.target.value.trim();
   if(f==='ops'){if(!v){renderCat();return;}saveCat('ops',OPS().map(o=>o.id===id?{...o,name:v}:o));}
   else{const k=e.target.dataset.k;if(k==='name'&&!v){renderCat();return;}saveCat('units',UNITS().map(u=>u.id===id?{...u,[k]:k==='plate'?v.toUpperCase():v}:u));}});
@@ -805,21 +911,22 @@ function stats(list){const done=list.filter(a=>a.status==='done'),R_=a=>a.report
   return {n:list.length,done:done.length,off:done.reduce((t,a)=>t+(R_(a).offCount||0),0),withOff:routes.filter(a=>R_(a).offCount).length,routes:routes.length,
     km:done.reduce((t,a)=>t+(R_(a).driven||0),0)/1000,cover:avg(routes.map(a=>R_(a).pct).filter(x=>x!=null)),
     chk:done.filter(a=>R_(a).checkIn).length,wait:avg(done.filter(a=>R_(a).checkIn&&R_(a).wait!=null).map(a=>R_(a).wait/60000)),
-    toRep:avg(done.filter(a=>R_(a).checkIn&&R_(a).geoIn).map(a=>(R_(a).checkIn-R_(a).geoIn)/60000))};}
+    toRep:avg(done.filter(a=>R_(a).checkIn&&R_(a).geoIn).map(a=>(R_(a).checkIn-R_(a).geoIn)/60000)),
+    tPlan:list.reduce((t,a)=>t+(a.tolls?.total||0),0),tPass:done.reduce((t,a)=>t+(R_(a).tolls?.cost||0),0),tN:done.reduce((t,a)=>t+(R_(a).tolls?.n||0),0)};}
 const m1=x=>x==null?'—':`${Math.round(x)} min`;
 function groups(){const g=$('hGroup').value,map=new Map();H.forEach(a=>{const k=GKEY[g](a);if(!map.has(k))map.set(k,[]);map.get(k).push(a);});
   return [...map.entries()].map(([k,l])=>({k,...stats(l)})).sort((a,b)=>g==='date'?b.k.localeCompare(a.k):b.n-a.n);}
 function filterText(){const parts=[`${$('hFrom').value} al ${$('hTo').value}`];[['hDrv','Operador'],['hUnit','Unidad'],['hOp','Operación'],['hKind','Tipo'],['hSt','Estado']].forEach(([id,l])=>{if($(id).value)parts.push(`${l}: ${$(id).selectedOptions[0].textContent}`);});return parts.join(' · ');}
 function renderSum(){if(!H.length){$('hSum').innerHTML='';return;}const S=stats(H),G=groups();
   $('hSum').innerHTML=`<div class="kgrid"><div class="kpi"><b>${S.n}</b><span>asignaciones</span></div><div class="kpi"><b>${S.done}</b><span>terminadas</span></div><div class="kpi off"><b>${S.off}</b><span>salidas de ruta</span></div>
-    <div class="kpi"><b>${S.km.toFixed(0)}</b><span>km recorridos</span></div><div class="kpi"><b>${m1(S.wait)}</b><span>espera prom. en cliente</span></div><div class="kpi"><b>${m1(S.toRep)}</b><span>prom. para reportarse</span></div></div>
-    <p class="note">Espera: tiempo detenido en la zona del cliente antes de caminar al punto. Reporte: desde que entró a la zona hasta que confirmó su arribo.</p>`;}
+    <div class="kpi"><b>${S.km.toFixed(0)}</b><span>km recorridos</span></div><div class="kpi"><b>${m1(S.wait)}</b><span>espera prom. en cliente</span></div><div class="kpi"><b>${m1(S.toRep)}</b><span>prom. para reportarse</span></div><div class="kpi"><b>${money(S.tPlan)}</b><span>casetas planeadas</span></div><div class="kpi"><b>${money(S.tPass)}</b><span>casetas cruzadas</span></div><div class="kpi"><b>${S.tN}</b><span>casetas pasadas</span></div></div>
+    <p class="note">Casetas planeadas: costo según el tipo de cada unidad al asignar. Cruzadas: las que la app registró al pasar. Espera: tiempo detenido en la zona del cliente antes de caminar al punto. Reporte: desde que entró a la zona hasta que confirmó su arribo.</p>`;}
 let HROW=a=>'';
 function renderHList(){if(!H.length){$('hList').innerHTML='<li class="empty">No hay recorridos con esos filtros.</li>';return;}
   const g=$('hGroup').value,map=new Map();H.forEach(a=>{const k=GKEY[g](a);if(!map.has(k))map.set(k,[]);map.get(k).push(a);});
   const keys=[...map.keys()].sort((a,b)=>g==='date'?b.localeCompare(a):map.get(b).length-map.get(a).length);
   $('hList').innerHTML=`<li class="note" style="list-style:none;padding:6px 0">Detalle por ${GLBL[g].toLowerCase()}: toca un grupo para ver sus recorridos.</li>`+keys.map(k=>{const l=map.get(k),S=stats(l);
-    return `<li class="grp"><details><summary><b>${esc(k)}</b> <span class="note">(${l.length})</span><span class="gs">${S.done} terminadas · ${S.off} desvíos · ${S.km.toFixed(0)} km${S.wait!=null?` · espera ${m1(S.wait)}`:''}${S.toRep!=null?` · reporte ${m1(S.toRep)}`:''}</span></summary><ul class="list">${l.map(HROW).join('')}</ul></details></li>`;}).join('');}
+    return `<li class="grp"><details><summary><b>${esc(k)}</b> <span class="note">(${l.length})</span><span class="gs">${S.done} terminadas · ${S.off} desvíos · ${S.km.toFixed(0)} km${S.wait!=null?` · espera ${m1(S.wait)}`:''}${S.toRep!=null?` · reporte ${m1(S.toRep)}`:''}${S.tPlan?` · casetas ${money(S.tPlan)}`:''}</span></summary><ul class="list">${l.map(HROW).join('')}</ul></details></li>`;}).join('');}
 $('hGroup').onchange=()=>{renderSum();renderHList();};
 $('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)return;const a=H.find(x=>x.id===li.dataset.id);
   document.querySelectorAll('#hList .item').forEach(x=>x.classList.toggle('sel',x===li));
@@ -833,12 +940,14 @@ $('hList').onclick=async e=>{const li=e.target.closest('[data-id]');if(!li)retur
     if(x.type==='off'&&x.lat)L.circleMarker([x.lat,x.lng],{radius:8,color:'#fff',weight:2,fillColor:'#d3302f',fillOpacity:1}).bindTooltip(`Salió de ruta ${hm(x.ts)}`).addTo(viewL);});
   let RP=null;try{RP=a.route.rep?JSON.parse(a.route.rep):null;}catch(_){}
   const allPts=C.concat(T.map(p=>[p[0],p[1]]),RP?[RP.ll]:[]);if(allPts.length)map.fitBounds(L.latLngBounds(allPts).pad(.1),{maxZoom:18});
-  if(r.park)L.circleMarker(r.park,{radius:8,color:'#fff',weight:2,fillColor:'#b38a00',fillOpacity:1}).bindTooltip('Dónde esperó').addTo(viewL);
   const r=a.report||{};
+  if(r.park)L.circleMarker(r.park,{radius:8,color:'#fff',weight:2,fillColor:'#b38a00',fillOpacity:1}).bindTooltip('Dónde esperó').addTo(viewL);
+  let TLp=[];try{TLp=JSON.parse(a.route.tl||'[]');}catch(_){}TLp.forEach(t=>{if(C[t.i])L.marker(C[t.i],{icon:L.divIcon({className:'pin toll',html:'<span>$</span>',iconSize:[24,24],iconAnchor:[12,12]})}).bindTooltip(`${esc(t.n)}${t.c!=null?' · '+money(t.c):''}`).addTo(viewL);});
   const rows=[['Estado',a.status==='done'?(r.checkIn?'Arribo confirmado en el punto':r.geoIn?'Llegó a la zona, sin confirmar reporte':r.arrived?'Llegó al destino':`Terminada antes de llegar${r.left!=null?` (faltaban ${r.left} m)`:''}`):a.status==='active'?'En curso':'Pendiente'],['Inicio',hm(a.startedAt)],['Fin',hm(a.endedAt)],['Ruta cubierta',r.pct!=null?`${r.pct}% de ${fmtDist(a.route.dist||0)}`:'—'],['Distancia recorrida',r.driven!=null?fmtDist(r.driven):'—'],['Salidas de ruta',r.offCount?`${r.offCount} · ${r.offMin} min fuera · máx. ${fmtDist(r.maxDev||0)}`:r.offCount===0?'Ninguna':'—'],['Tramos saltados',r.skipped?fmtDist(r.skipped):r.offCount!=null?'Ninguno':'—']];
   const tm=ms=>ms?new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—';
   const mins=ms=>ms==null?'—':ms<60000?'menos de 1 min':`${Math.round(ms/60000)} min`;
   if(a.route.k==='geo')rows.splice(3,rows.length-3);
+  if(a.tolls){const T_=a.tolls;rows.push(['Casetas planeadas',`${T_.n} · ${money(T_.total)}${T_.tipo?` · tarifa ${T_.tipo}`:' · unidad sin tipo'}${T_.miss?` · ${T_.miss} sin tarifa`:''}`],['Casetas cruzadas',r.tolls?`${r.tolls.n} de ${T_.n} · ${money(r.tolls.cost)}`:a.status==='done'?'Ninguna registrada':'—']);}
   if(a.route.rep){rows.push(['Ingreso a zona del cliente',tm(r.geoIn)],['Tiempo esperando en la zona',r.geoIn&&r.checkIn?mins(r.wait):'—'],['Salió hacia el punto',r.approachAt?tm(r.approachAt):'—'],['Tiempo caminando al punto',r.checkIn&&r.approachAt?mins(r.checkIn-r.approachAt):'—'],['Reporte en punto del cliente',r.checkIn?`${tm(r.checkIn)} (a ${r.checkDist} m del punto)`:'No se reportó'],
     ['Tiempo para reportarse',r.geoIn&&r.checkIn?`${Math.max(1,Math.round((r.checkIn-r.geoIn)/60000))} min`:'—'],['Distancia dentro de la zona',r.walk!=null?fmtDist(r.walk):'—']);}
   $('hDetail').innerHTML=`<div class="detail"><b>${esc(a.routeName)} · ${esc(a.driverName)}</b><table>${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join('')}</table><div class="tools" style="margin-top:0"><button class="btn sm pri" id="hPdf">PDF / imprimir</button><button class="btn sm wa" id="hSend">Enviar por WhatsApp o correo</button><button class="btn sm" id="hLink">Link del reporte</button></div><p class="note">Verde claro: ruta planeada. Azul: recorrido real. Rojo: salidas de ruta. Morado: zona y punto de reporte del cliente. Amarillo: dónde esperó.</p>${T.length>1?'<button class="btn sm" id="hGpx">Descargar recorrido GPX</button>':''}</div>`;
@@ -882,18 +991,18 @@ function printReport(c){const a=c.a;
     if(D.park)L.circleMarker(D.park,{radius:7,color:'#fff',weight:2,fillColor:'#b38a00',fillOpacity:1}).addTo(m);
     if(pts.length)m.fitBounds(L.latLngBounds(pts).pad(.1),{maxZoom:17});else m.setView([19.43,-99.13],11);
     let done=false;const go=()=>{if(!done){done=true;setTimeout(()=>print(),400);}};t.on('load',go);setTimeout(go,3500);`);}
-$('hPdfList').onclick=()=>{const head=['Fecha','Ruta / geocerca','Operador','Unidad','Operación','Estado','Inicio','Fin','Cubierto','Salidas','Zona cliente','Esperó','Reporte'];
+$('hPdfList').onclick=()=>{const head=['Fecha','Ruta / geocerca','Operador','Unidad','Operación','Estado','Inicio','Fin','Cubierto','Salidas','Zona cliente','Esperó','Reporte','Casetas plan','Casetas cruzadas'];
   const mins=ms=>ms==null?'':`${Math.round(ms/60000)} min`,tm=ms=>ms?new Date(ms).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'';
-  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.unitName||'',a.opName||'',{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||a.status,hm(a.startedAt),hm(a.endedAt),a.route?.k==='geo'?'':(r.pct!=null?r.pct+'%':''),r.offCount??'',tm(r.geoIn),r.checkIn?mins(r.wait):'',tm(r.checkIn)];});
+  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.unitName||'',a.opName||'',{pending:'Pendiente',active:'En curso',done:'Terminada'}[a.status]||a.status,hm(a.startedAt),hm(a.endedAt),a.route?.k==='geo'?'':(r.pct!=null?r.pct+'%':''),r.offCount??'',tm(r.geoIn),r.checkIn?mins(r.wait):'',tm(r.checkIn),a.tolls?money(a.tolls.total):'',r.tolls?money(r.tolls.cost):''];});
   const G=groups(),S=stats(H);
-  printWin(`Reporte de recorridos`,`<p class="mut">${esc(filterText())} · ${H.length} registros</p><p><b>${S.done}</b> terminadas · <b>${S.off}</b> salidas de ruta · <b>${S.km.toFixed(0)}</b> km · espera prom. <b>${m1(S.wait)}</b> · prom. para reportarse <b>${m1(S.toRep)}</b></p><h2>Por ${GLBL[$('hGroup').value].toLowerCase()}</h2><table><thead><tr><th>${GLBL[$('hGroup').value]}</th><th>Asig.</th><th>Term.</th><th>Desvíos</th><th>Km</th><th>Espera</th><th>Reporte</th></tr></thead><tbody>${G.map(g=>`<tr><td>${esc(g.k)}</td><td>${g.n}</td><td>${g.done}</td><td>${g.off}</td><td>${g.km.toFixed(0)}</td><td>${m1(g.wait)}</td><td>${m1(g.toRep)}</td></tr>`).join('')}</tbody></table><h2>Detalle</h2><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);};
+  printWin(`Reporte de recorridos`,`<p class="mut">${esc(filterText())} · ${H.length} registros</p><p><b>${S.done}</b> terminadas · <b>${S.off}</b> salidas de ruta · <b>${S.km.toFixed(0)}</b> km · espera prom. <b>${m1(S.wait)}</b> · prom. para reportarse <b>${m1(S.toRep)}</b> · casetas planeadas <b>${money(S.tPlan)}</b> · cruzadas <b>${money(S.tPass)}</b></p><h2>Por ${GLBL[$('hGroup').value].toLowerCase()}</h2><table><thead><tr><th>${GLBL[$('hGroup').value]}</th><th>Asig.</th><th>Term.</th><th>Desvíos</th><th>Km</th><th>Espera</th><th>Reporte</th></tr></thead><tbody>${G.map(g=>`<tr><td>${esc(g.k)}</td><td>${g.n}</td><td>${g.done}</td><td>${g.off}</td><td>${g.km.toFixed(0)}</td><td>${m1(g.wait)}</td><td>${m1(g.toRep)}</td></tr>`).join('')}</tbody></table><h2>Detalle</h2><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);};
 $('hSendList').onclick=()=>{const done=H.filter(a=>a.status==='done'),off=H.reduce((t,a)=>t+(a.report?.offCount||0),0),chk=H.filter(a=>a.report?.checkIn);
   const lines=H.slice(0,40).map(a=>{const r=a.report||{};return `• ${a.date} ${a.routeName} — ${a.driverName}: ${a.status==='done'?(r.checkIn?`reportó ${new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}${r.wait!=null?`, esperó ${Math.round(r.wait/60000)} min`:''}`:r.arrived?'llegó':'terminada'):a.status==='active'?'en curso':'pendiente'}${r.offCount?`, ${r.offCount} desvío(s)`:''}`;});
   const G=groups();
   openMsg('Enviar resumen',`${U.accName}: reporte de recorridos\n${filterText()}\n\nPor ${GLBL[$('hGroup').value].toLowerCase()}:\n${G.map(g=>`• ${g.k}: ${g.n} asig., ${g.done} term., ${g.off} desvíos${g.wait!=null?`, espera ${m1(g.wait)}`:''}`).join('\n')}\n\n${H.length} asignaciones · ${done.length} terminadas · ${chk.length} con reporte en cliente · ${off} salidas de ruta\n\n${lines.join('\n')}${H.length>40?`\n… y ${H.length-40} más (ver CSV)`:''}`);};
 $('hCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const head=['Fecha','Ruta','Chofer','Unidad','Operación','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)','Ingreso zona cliente','Reporte en punto','Min para reportarse','Distancia al punto (m)','Min esperando','Salió hacia el punto','Min caminando'];
-  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.unitName||'',a.opName||'',a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):'',r.geoIn?new Date(r.geoIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.checkIn?new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.geoIn&&r.checkIn?Math.max(1,Math.round((r.checkIn-r.geoIn)/60000)):'',r.checkDist??'',r.wait!=null?Math.round(r.wait/60000):'',r.approachAt?new Date(r.approachAt).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.approachAt&&r.checkIn?Math.round((r.checkIn-r.approachAt)/60000):''];});
+  const head=['Fecha','Ruta','Chofer','Unidad','Operación','Estado','Inicio','Fin','% cubierto','Km ruta','Km recorridos','Salidas de ruta','Min fuera','Desvío máx (m)','Tramos saltados (m)','Ingreso zona cliente','Reporte en punto','Min para reportarse','Distancia al punto (m)','Min esperando','Salió hacia el punto','Min caminando','Tipo de unidad','Casetas plan','Costo casetas plan','Casetas cruzadas','Costo casetas cruzadas'];
+  const rows=H.map(a=>{const r=a.report||{};return [a.date,a.routeName,a.driverName,a.unitName||'',a.opName||'',a.status,hm(a.startedAt),hm(a.endedAt),r.pct??'',((a.route.dist||0)/1000).toFixed(1),r.driven!=null?(r.driven/1000).toFixed(1):'',r.offCount??'',r.offMin??'',r.maxDev!=null?Math.round(r.maxDev):'',r.skipped!=null?Math.round(r.skipped):'',r.geoIn?new Date(r.geoIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.checkIn?new Date(r.checkIn).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.geoIn&&r.checkIn?Math.max(1,Math.round((r.checkIn-r.geoIn)/60000)):'',r.checkDist??'',r.wait!=null?Math.round(r.wait/60000):'',r.approachAt?new Date(r.approachAt).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'',r.approachAt&&r.checkIn?Math.round((r.checkIn-r.approachAt)/60000):'',a.tolls?.tipo||'',a.tolls?.n??'',a.tolls?a.tolls.total:'',r.tolls?.n??'',r.tolls?r.tolls.cost:''];});
   download(`recorridos-${$('hFrom').value}-a-${$('hTo').value}.csv`,'﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\n'),'text/csv');};
 
 /* ---------- Choferes ---------- */
@@ -944,13 +1053,13 @@ $('t-drv').addEventListener('change',async e=>{const da=e.target.dataset.a;if((d
 async function setUser(u,upd){
   const willActive=(upd.status??u.st)==='active',role=upd.role??u.role;
   if(PRO()||!willActive){await db.doc('users/'+u.id).update(upd);return true;}
-  if(role!=='driver'){toast('Versión de prueba: solo puede haber 1 usuario en el panel. Haz un donativo (pestaña Donativo) para agregar más.',true,9000);return false;}
+  if(role!=='driver'){toast('Versión de prueba: solo puede haber 1 usuario en el panel. Haz una aportación (pestaña Aportación) para agregar más.',true,9000);return false;}
   const slot=ACCD.driverSlot||'',holder=slot&&slot!==u.id?DATA.users.find(x=>x.id===slot):null;
-  if(holder&&holder.st==='active'&&holder.role==='driver'){toast(`Versión de prueba: solo 1 operador activo (${holder.name}). Quítalo o haz un donativo para agregar más.`,true,9000);return false;}
+  if(holder&&holder.st==='active'&&holder.role==='driver'){toast(`Versión de prueba: solo 1 operador activo (${holder.name}). Quítalo o haz una aportación para agregar más.`,true,9000);return false;}
   const b=db.batch();if(slot!==u.id)b.update(db.doc('accounts/'+ACC),{driverSlot:u.id});b.update(db.doc('users/'+u.id),upd);await b.commit();return true;}
-/* Donativo */
+/* Aportación */
 const AP=CONFIG.apoyo||{};
-$('tabDon').textContent=AP.pestana||'Donativo';
+$('tabDon').textContent=(!AP.pestana||/donativ/i.test(AP.pestana))?'Aportación':AP.pestana;
 const BANK=[['Banco',AP.banco],['Beneficiario',AP.beneficiario],['CLABE',AP.clabe],['Número de cuenta',AP.cuenta],['Tarjeta',AP.tarjeta],['Concepto',AP.concepto],['Monto sugerido',AP.montoSugerido]].filter(x=>(x[1]||'').trim());
 $('bank').innerHTML=BANK.length?BANK.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join(''):'<tr><td class="note" style="font-weight:400">Aún no hay datos bancarios. Se configuran en comun/config.js, sección «apoyo».</td></tr>';
 $('bankCopy').hidden=!BANK.length;
@@ -982,7 +1091,7 @@ function renderPays(list){list.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdA
   $('payList').innerHTML=list.map(p=>`<li class="item"><div class="grow"><div class="t">$${Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})} · ${esc(p.date)}</div><div class="s">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}${p.reply?` · <b>${esc(p.reply)}</b>`:''}</div></div><span class="tag ${(PST[p.status]||PST.reported)[1]}">${(PST[p.status]||PST.reported)[0]}</span></li>`).join('');}
 $('payForm').onsubmit=async e=>{e.preventDefault();if(U.role!=='admin')return;$('pGo').disabled=true;
   try{await col('payments').add({status:'reported',amount:+$('pAmt').value,date:$('pDate').value,ref:$('pRef').value.trim(),note:$('pNote').value.trim(),by:U.uid,byName:U.name,byEmail:U.email||'',accountName:U.accName,createdAt:ST()});
-    toast('Gracias. Revisaremos tu donativo y activaremos la versión completa.',false,7000);$('pAmt').value=$('pRef').value=$('pNote').value='';}
+    toast('Gracias. Revisaremos tu aportación y activaremos la versión completa.',false,7000);$('pAmt').value=$('pRef').value=$('pNote').value='';}
   catch(er){toast(errMsg(er),true);}
   $('pGo').disabled=false;};
 }

@@ -13,7 +13,7 @@
 <style>
 /* VOICE: consola interna del dueño del sistema, sobria
    IDEA: tablero de control vial: asfalto con franja amarilla
-   PICTURE: dos tablas: donativos por revisar y empresas
+   PICTURE: dos tablas: aportaciones por revisar y empresas
    COLOUR/TYPE: asfalto #1c1f22, verde #0a6b3c, amarillo #f6c445, rojo #d3302f; Overpass
    LAYOUT: una columna, tablas a todo lo ancho, apiladas en celular */
 :root{color-scheme:light dark;--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f;--asfalto:#1c1f22;--bg:light-dark(#f4f5f4,#16191b);--card:light-dark(#fff,#1f2326);--ink:light-dark(#16191b,#eef0f1);--mut:light-dark(#5b646a,#a6afb5);--line:light-dark(#e2e5e7,#363c41);--field:light-dark(#f1f3f4,#2b3034)}
@@ -43,6 +43,11 @@ label{display:block;font-size:14px;font-weight:700;color:var(--mut);margin-top:1
 input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}
 .err{color:var(--rojo);font-weight:700;min-height:22px;margin-top:10px}
 [hidden]{display:none!important}
+h3{font-size:16px;margin:18px 0 6px}
+details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summary{cursor:pointer}
+.tg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 8px}.tg label{margin-top:6px;font-size:13px}.tg input{padding:7px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:auto;margin:0}
+@media(max-width:700px){.tg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 12px}td.n{text-align:left}}
 </style>
 <script>if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.style.display="none";}}</script>
@@ -61,22 +66,32 @@ input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(
   </form>
 
   <div id="app" hidden>
-    <h1>Donativos y empresas</h1>
+    <h1>Aportaciones y empresas</h1>
     <p class="mut" id="sum"></p>
-    <h2>Donativos por revisar</h2>
+    <h2>Aportaciones por revisar</h2>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Monto</th><th>Fecha / folio</th><th>Quién avisó</th><th></th></tr></thead><tbody id="pend"></tbody></table></div>
     <h2>Vencidas para eliminar</h2>
-    <p class="mut" style="margin:-4px 0 8px">Empresas en prueba que vencieron hace más de 15 días sin activarse. Al eliminar se borran la empresa, sus rutas, su historial, sus avisos de donativo y todas sus cuentas de panel y de operadores. No se puede deshacer.</p>
+    <p class="mut" style="margin:-4px 0 8px">Empresas en prueba que vencieron hace más de 15 días sin activarse. Al eliminar se borran la empresa, sus rutas, su historial, sus avisos de aportación y todas sus cuentas de panel y de operadores. No se puede deshacer.</p>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Venció</th><th>Usuarios</th><th></th></tr></thead><tbody id="dels"></tbody></table></div>
     <div style="margin-top:8px"><button class="btn warn" id="delAll" hidden>Eliminar todas las vencidas</button></div>
+    <h2>Casetas y tarifas <span class="mut">(catálogo único para todas las empresas)</span></h2>
+    <p class="mut" id="tSum"></p>
+    <div><button class="btn pri" id="tSync">Sincronizar con INEGI</button></div>
+    <h3>Avisos de las empresas (casetas sin costo)</h3>
+    <div class="card"><table><thead><tr><th>Empresa</th><th>Ruta</th><th>Problema</th><th>Fecha</th><th></th></tr></thead><tbody id="tAl"></tbody></table></div>
+    <h3>Casetas</h3>
+    <input id="tQ" placeholder="Buscar caseta por nombre" style="max-width:360px;margin-bottom:8px">
+    <div class="card" id="tList"></div>
+    <p class="mut">Fuente: API de Ruteo SAKBÉ, INEGI (tarifas actualizadas por el INEGI en abril, julio y noviembre). La sincronización corre sola una vez por semana al abrir esta página. Marca «Tarifa fija» para conservar un precio capturado a mano.</p>
     <h2>Empresas</h2>
-    <div class="card"><table><thead><tr><th>Empresa</th><th>Versión</th><th>Usuarios activos</th><th>Donativos confirmados</th><th></th></tr></thead><tbody id="accs"></tbody></table></div>
+    <div class="card"><table><thead><tr><th>Empresa</th><th>Versión</th><th>Usuarios activos</th><th>Aportaciones confirmadas</th><th></th></tr></thead><tbody id="accs"></tbody></table></div>
   </div>
 </main>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
+<script src="geo.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -100,12 +115,85 @@ async function borrarEmpresa(acc){const refs=[];
   await sub(`accounts/${acc}/routes`);
   const asg=await sub(`accounts/${acc}/assignments`);
   for(const d of asg.docs)await sub(`accounts/${acc}/assignments/${d.id}/points`);
-  await sub(`accounts/${acc}/live`);await sub(`accounts/${acc}/events`);await sub(`accounts/${acc}/payments`);
+  await sub(`accounts/${acc}/live`);await sub(`accounts/${acc}/events`);await sub(`accounts/${acc}/payments`);await sub(`accounts/${acc}/tolls`);await sub(`accounts/${acc}/audit`);
   const us=await db.collection('users').where('accountId','==',acc).get();us.forEach(d=>{refs.push(d.ref);refs.push(db.doc('sessions/'+d.id));});
   const inv=await db.collection('invites').where('accountId','==',acc).get();inv.forEach(d=>refs.push(d.ref));
   refs.push(db.doc('accounts/'+acc));
   for(let i=0;i<refs.length;i+=400){const b=db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
   return refs.length;}
+
+/* ---------- Casetas: catálogo único con tarifas del INEGI (API SAKBÉ) ---------- */
+const {hav,cumul,dec}=RF;
+const TIPOS=[['A','Auto/pickup'],['B2','Autobús 2'],['B3','Autobús 3'],['B4','Autobús 4'],['C2','2 ejes'],['C3','3 ejes'],['C4','4 ejes'],['C5','5 ejes'],['C6','6 ejes'],['C7','7 ejes'],['C8','8 ejes'],['C9','9 ejes']];
+const SAKBE='https://gaia.inegi.org.mx/sakbe_v3.1/',TV={A:1,B2:2,B3:3,B4:4,C2:5,C3:6,C4:7,C5:8,C6:9,C7:10,C8:11,C9:12};
+const hasSakbe=()=>!!(CONFIG.sakbeKey||'').trim();
+async function sk(m,params){const r=await fetch(SAKBE+m,{method:'POST',body:new URLSearchParams({...params,type:'json',key:CONFIG.sakbeKey.trim()})});
+  if(!r.ok)throw new Error('INEGI '+r.status);const j=await r.json();if(j.response&&(j.response.success===false||j.response.succes===false))throw new Error(j.response.message||'INEGI');return j.data;}
+const gj=g=>typeof g==='string'?JSON.parse(g):g;
+async function skLine(ll){const d=await sk('buscalinea',{x:ll[1].toFixed(6),y:ll[0].toFixed(6),escala:100000});const L_=Array.isArray(d)?d[0]:d;if(!L_||L_.id_routing_net==null)throw new Error('sin línea');return L_;}
+function routeAnchors(pts,C){let P=(pts||[]).map(p=>p.ll||p);
+  if(P.length<2&&C&&C.length>1){const cum=cumul(C),tot=cum[cum.length-1],n=Math.max(1,Math.ceil(tot/150000));P=[];for(let k=0;k<=n;k++){const d=tot*k/n;let i=0;while(i<C.length-1&&cum[i]<d)i++;P.push(C[i]);}}
+  if(P.length>8){const mid=P.slice(1,-1),step=mid.length/6;P=[P[0],...Array.from({length:6},(_,k)=>mid[Math.floor(k*step)]),P[P.length-1]];}
+  return P;}
+async function skTolls(P,tipos,prog){const lines=[];for(const p of P){try{lines.push(await skLine(p));}catch(_){}}
+  if(lines.length<2)throw new Error('INEGI no encontró carreteras cerca de los puntos');
+  const out=[];let k=0;const tot=(lines.length-1)*tipos.length*2;
+  for(let i=0;i<lines.length-1;i++){const a=lines[i],b=lines[i+1];
+    for(const t of tipos)for(const m of ['detalle_c','detalle_o']){prog&&prog(++k,tot);let d;
+      try{d=await sk(m,{id_i:a.id_routing_net,source_i:a.source,target_i:a.target,id_f:b.id_routing_net,source_f:b.source,target_f:b.target,v:TV[t]});}catch(_){continue;}
+      (Array.isArray(d)?d:[]).forEach(s_=>{if(!s_.punto_caseta)return;let g;try{g=gj(s_.punto_caseta);}catch(_){return;}const co=g&&g.coordinates;if(!co)return;
+        const c=parseFloat(s_.costo_caseta);out.push({ll:[+co[1],+co[0]],t,c:isFinite(c)?c:null});});}}
+  const G=[];out.forEach(o=>{let g=G.find(x=>hav(x.ll,o.ll)<300);if(!g){g={ll:o.ll,c:{}};G.push(g);}if(o.c!=null&&g.c[o.t]==null)g.c[o.t]=o.c;});
+  return G;}
+let TOLLS=[],ALERTS=[],TSYNC=false;
+async function loadTolls(){try{const [t,a]=await Promise.all([db.collection('tolls').get(),db.collection('tollAlerts').get()]);
+    TOLLS=t.docs.map(d=>({id:d.id,...d.data()}));ALERTS=a.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.ts?.seconds||0)-(x.ts?.seconds||0));renderTolls();}
+  catch(er){$('tSum').textContent='No se pudo leer el catálogo de casetas: '+(er.message||er)+'. Publica las reglas versión 11.';}}
+const usedTipos=()=>[...new Set(Object.values(ACCS).flatMap(a=>(a.units||[]).map(u=>u.tipo)).filter(Boolean))];
+function renderTolls(){const tp=usedTipos(),miss=TOLLS.filter(x=>tp.some(k=>x.c?.[k]==null)).length;let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}
+  $('tSum').innerHTML=`${TOLLS.length} casetas · ${miss} con costos pendientes para los tipos en uso (${tp.join(', ')||'ninguna empresa ha puesto tipo a sus unidades'})${last?` · última sincronización ${new Date(last).toLocaleString('es-MX')}`:''}${hasSakbe()?'':' · <b style="color:var(--rojo)">Falta la llave sakbeKey en config.js</b>'}`;
+  $('tAl').innerHTML=ALERTS.length?ALERTS.map(a=>`<tr data-al="${esc(a.id)}"><td><b>${esc(a.accName||ACCS[a.acc]?.name||a.acc)}</b><div class="mut">${esc(a.by)}</div></td><td>${esc(a.route)}</td><td>${esc(a.detail)}</td><td>${a.ts?a.ts.toDate().toLocaleString('es-MX'):''}</td><td><button class="btn" data-t="res">Resuelto</button></td></tr>`).join(''):'<tr><td class="empty" colspan="5">Sin avisos.</td></tr>';
+  const q=($('tQ').value||'').toLowerCase().trim(),L_=TOLLS.filter(x=>!q||x.name.toLowerCase().includes(q)).sort((a,b)=>{const ma=tp.some(k=>a.c?.[k]==null),mb=tp.some(k=>b.c?.[k]==null);return ma!==mb?(ma?-1:1):a.name.localeCompare(b.name);});
+  $('tList').innerHTML=L_.length?L_.slice(0,300).map(x=>{const c=x.c||{},pend=tp.filter(k=>c[k]==null);
+    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):'manual'}</span></summary>
+      <label>Nombre<input data-tf="name" value="${esc(x.name)}" maxlength="80"></label>
+      <div class="tg">${TIPOS.map(([k,l])=>`<label title="${esc(l)}">${k}<input type="number" min="0" step="0.01" data-tc="${k}" value="${c[k]??''}"></label>`).join('')}</div>
+      <label class="chk"><input type="checkbox" data-tlock="1"${x.lock?' checked':''}> Tarifa fija (no actualizar con INEGI)</label>
+      <div style="margin-top:8px"><a class="btn" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=16/${x.lat}/${x.lng}">Ver en mapa</a><button class="btn warn" data-t="tdel">Quitar caseta</button></div></details>`;}).join(''):'<div class="empty">Sin casetas todavía. Se agregan al sincronizar las rutas de las empresas.</div>';}
+$('tQ').oninput=renderTolls;
+$('tList').addEventListener('change',async e=>{const d=e.target.closest('[data-tid]');if(!d)return;const id=d.dataset.tid,FV=firebase.firestore.FieldValue;let u=null;
+  if(e.target.dataset.tlock)u={lock:e.target.checked};
+  else if(e.target.dataset.tf){const v=e.target.value.trim();if(!v)return;u={name:v};}
+  else if(e.target.dataset.tc){const v=e.target.value.trim();if(v!==''&&!(+v>=0&&+v<1e6))return;u={['c.'+e.target.dataset.tc]:v===''?FV.delete():Math.round(+v*100)/100};}
+  if(!u)return;try{await db.doc('tolls/'+id).update({...u,updatedAt:ST()});const x=TOLLS.find(z=>z.id===id);if(x){if('lock' in u)x.lock=u.lock;if(u.name)x.name=u.name;if(e.target.dataset.tc){x.c=x.c||{};if(e.target.value==='')delete x.c[e.target.dataset.tc];else x.c[e.target.dataset.tc]=+e.target.value;}}}
+  catch(er){$('tSum').textContent='Error: '+(er.message||er);}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button[data-t]');if(!b)return;
+  if(b.dataset.t==='res'){const id=b.closest('[data-al]').dataset.al;b.disabled=true;try{await db.doc('tollAlerts/'+id).delete();ALERTS=ALERTS.filter(a=>a.id!==id);renderTolls();}catch(_){b.disabled=false;}}
+  if(b.dataset.t==='tdel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Quitar caseta';},3500);return;}
+    const id=b.closest('[data-tid]').dataset.tid;try{await db.doc('tolls/'+id).delete();TOLLS=TOLLS.filter(x=>x.id!==id);renderTolls();}catch(er){$('tSum').textContent='Error: '+(er.message||er);}}});
+/* Sincronizar: recorre las rutas con casetas de todas las empresas y trae las tarifas del INEGI */
+async function syncAll(auto){if(TSYNC)return;if(!hasSakbe()){if(!auto)$('tSum').innerHTML+=' · <b>Agrega sakbeKey en config.js.</b>';return;}
+  TSYNC=true;const b=$('tSync');b.disabled=true;let tp=usedTipos();if(!tp.length)tp=['C5'];
+  let upd=0,created=0,miss=0,routes=[];
+  try{for(const a of Object.values(ACCS)){try{const q=await db.collection(`accounts/${a.id}/routes`).get();q.forEach(d=>{const r=d.data();if(r.kind!=='geo'&&r.tl&&r.tl!=='[]')routes.push(r);});}catch(_){}}
+    const done=new Set();
+    for(const [ri,r] of routes.entries()){let TL=[];try{TL=JSON.parse(r.tl);}catch(_){continue;}
+      TL=TL.filter(t=>t.ll&&!done.has(TOLLS.find(x=>hav([x.lat,x.lng],t.ll)<400)?.id||'-'));if(!TL.length)continue;
+      let G=[];try{G=await skTolls(routeAnchors(r.pts?JSON.parse(r.pts):null,dec(r.g)),tp,(k,n)=>{b.textContent=`Ruta ${ri+1}/${routes.length} · ${k}/${n}…`;});}catch(_){}
+      for(const t of TL){let g=null,bd=400;G.forEach(z=>{const d=hav(z.ll,t.ll);if(d<bd&&Object.keys(z.c).length){bd=d;g=z;}});
+        const x=TOLLS.find(z=>hav([z.lat,z.lng],t.ll)<400);
+        if(x){if(done.has(x.id))continue;done.add(x.id);if(x.lock||!g){if(!g)miss++;continue;}
+          const u={syncAt:ST(),updatedAt:ST(),src:'INEGI'};Object.entries(g.c).forEach(([k,v])=>u['c.'+k]=v);
+          try{await db.doc('tolls/'+x.id).update(u);x.c={...(x.c||{}),...g.c};upd++;}catch(_){}}
+        else{const c=g?g.c:(t.c||{});if(!g)miss++;
+          try{const ref=await db.collection('tolls').add({name:(t.n||'Caseta').slice(0,80),lat:+t.ll[0],lng:+t.ll[1],c,src:g?'INEGI':'ruta',createdAt:ST(),updatedAt:ST(),...(g?{syncAt:ST()}:{})});
+            TOLLS.push({id:ref.id,name:t.n,lat:+t.ll[0],lng:+t.ll[1],c});done.add(ref.id);created++;}catch(_){}}}}
+    try{localStorage.setItem('rf_tsync_all',String(Date.now()));}catch(_){}
+    await loadTolls();
+    $('tSum').innerHTML+=` · <b>Sincronizado:</b> ${created} nuevas, ${upd} actualizadas${miss?`, ${miss} sin datos en INEGI (captúralas a mano)`:''}.`;}
+  finally{TSYNC=false;b.disabled=false;b.textContent='Sincronizar con INEGI';}}
+$('tSync').onclick=()=>syncAll(false);
+function autoSyncAll(){let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}if(hasSakbe()&&Date.now()-last>7*DAY)syncAll(true);}
 
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
   try{await auth.signInWithEmailAndPassword($('m').value.trim(),$('p').value);}catch(_){$('e').textContent='Correo o contraseña incorrectos.';}};
@@ -124,7 +212,7 @@ async function load(){
     ACCS={};a.forEach(d=>ACCS[d.id]={id:d.id,...d.data()});
     PAYS=p.docs.map(d=>({id:d.id,ref:d.ref,acc:d.ref.parent.parent.id,...d.data()}));
     USERS=us.docs.map(d=>d.data());
-    render();
+    render();await loadTolls();autoSyncAll();
   }catch(er){$('sum').textContent='No se pudo leer: '+(er.message||er)+'. Revisa que publicaste las reglas versión 3.';}
 }
 function render(){
@@ -132,7 +220,7 @@ function render(){
   $('sum').textContent=`${accs.length} empresas · ${accs.filter(pro).length} con versión completa · ${accs.filter(a=>!pro(a)&&!trial(a).expired).length} en prueba · ${accs.filter(a=>trial(a).expired).length} vencidas`;
   const pend=PAYS.filter(p=>p.status==='reported').sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   $('pend').innerHTML=pend.length?pend.map(p=>`<tr data-p="${esc(p.id)}" data-a="${esc(p.acc)}"><td><b>${esc(ACCS[p.acc]?.name||p.accountName||p.acc)}</b><div class="mut">${pro(ACCS[p.acc]||{})?'<span class="tag pro">Completa</span>':'<span class="tag trial">Prueba</span>'}</div></td><td class="n"><b>${money(p.amount)}</b></td><td>${esc(p.date)}<div class="mut">Folio ${esc(p.ref)}${p.note?` · ${esc(p.note)}`:''}</div></td><td>${esc(p.byName)}<div class="mut">${esc(p.byEmail)}</div></td><td><button class="btn pri" data-x="ok">Confirmar y activar</button><button class="btn" data-x="no">No llegó</button></td></tr>`).join('')
-    :'<tr><td class="empty" colspan="5">No hay donativos por revisar.</td></tr>';
+    :'<tr><td class="empty" colspan="5">No hay aportaciones por revisar.</td></tr>';
   const act=id=>USERS.filter(u=>u.accountId===id&&(u.status||'active')==='active'&&u.active!==false);
   $('accs').innerHTML=accs.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(a=>{const us=act(a.id),panel=us.filter(u=>u.role!=='driver').length,drv=us.length-panel;
     const paid=PAYS.filter(p=>p.acc===a.id&&p.status==='verified').reduce((t,p)=>t+(+p.amount||0),0);

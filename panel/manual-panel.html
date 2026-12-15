@@ -43,8 +43,8 @@ th{background:var(--alt);font-weight:800}
 </style>
 </head>
 <body>
-<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.9.</p></header>
-<nav class="toc" aria-label="Contenido"><a href="#acceso">1. Acceso</a><a href="#perfiles">2. Perfiles</a><a href="#vivo">3. En vivo</a><a href="#rutas">4. Rutas</a><a href="#asignar">5. Asignar</a><a href="#historial">6. Reportes</a><a href="#catalogos">Catálogos</a><a href="#usuarios">7. Usuarios</a><a href="#donativo">8. Versión y donativo</a><a href="#cuenta">9. Mi cuenta</a><a href="#problemas">10. Problemas comunes</a></nav>
+<header><a class="plate" href="index.html">Ruta Fija</a><h1>Manual del panel de control</h1><p>Para administradores y usuarios Base. Versión 2.12.</p></header>
+<nav class="toc" aria-label="Contenido"><a href="#acceso">1. Acceso</a><a href="#perfiles">2. Perfiles</a><a href="#vivo">3. En vivo</a><a href="#rutas">4. Rutas</a><a href="#asignar">5. Asignar</a><a href="#historial">6. Reportes</a><a href="#catalogos">Catálogos</a><a href="#usuarios">7. Usuarios</a><a href="#aportacion">8. Versión y aportación</a><a href="#cuenta">9. Mi cuenta</a><a href="#problemas">10. Problemas comunes</a></nav>
 <main>
 <div class="tip">Para cambiar de sección, toca el botón <b>☰</b> de arriba (muestra la sección en la que estás); se abre la lista de secciones y, al elegir una, se cierra sola. El número rojo junto al botón indica pendientes (solicitudes de usuarios o envíos listos).</div>
 <p>El panel de control es la parte de Ruta Fija que se usa en la oficina, desde cualquier navegador (Chrome, Edge, Safari). Aquí diseñas las rutas, se las asignas a los operadores y sigues su avance. Los operadores usan otra herramienta: la app para Android, que tiene su propio <a href="manual-operador.html">manual del operador</a>.</p>
@@ -61,7 +61,7 @@ th{background:var(--alt);font-weight:800}
 
 <h2 id="perfiles"><span class="n">2</span>Perfiles</h2>
 <table><thead><tr><th>Perfil</th><th>Dónde trabaja</th><th>Qué puede hacer</th></tr></thead><tbody>
-<tr><td><b>Administrador</b></td><td>Panel</td><td>Todo: rutas, asignaciones, seguimiento, historial y además aceptar, negar, quitar usuarios y cambiar perfiles. Genera el código de la empresa y avisa de donativos.</td></tr>
+<tr><td><b>Administrador</b></td><td>Panel</td><td>Todo: rutas, asignaciones, seguimiento, historial y además aceptar, negar, quitar usuarios y cambiar perfiles. Genera el código de la empresa y avisa de aportaciones.</td></tr>
 <tr><td><b>Base</b></td><td>Panel</td><td>Todo lo del administrador <b>excepto</b> aceptar, negar, quitar usuarios o cambiar perfiles.</td></tr>
 <tr><td><b>Operador</b></td><td>App Android</td><td>Recibe sus rutas asignadas y las recorre con navegación.</td></tr>
 </tbody></table>
@@ -112,6 +112,11 @@ th{background:var(--alt);font-weight:800}
 <li>Guárdala y asígnala como cualquier ruta (en la lista aparece con 📍).</li></ol>
 <p>El operador no recibe indicaciones de camino. La app solo registra su ubicación hasta que entra a la zona del cliente, y ahí lo guía a pie hasta el punto para confirmar su arribo. En el historial verás la <b>hora de ingreso</b>, el <b>tiempo esperando</b> dentro de la zona (y en el mapa, un punto amarillo donde esperó), la <b>hora en que salió hacia el punto</b>, el <b>tiempo caminando</b> y la <b>hora del reporte</b>.</p>
 <div class="tip">Se cuenta como «esperando» cuando el operador pasa 90 segundos o más dentro de la zona sin moverse más de 25 m. El tiempo parado junto a la caseta antes de confirmar no cuenta como espera.</div>
+<h3>Casetas</h3>
+<ol><li>Con la ruta trazada, abre <b>Casetas</b> y pulsa <span class="k">Buscar casetas en la ruta</span>. El panel obtiene las casetas oficiales del recorrido y su <b>costo por tipo de unidad</b>, y las marca con <b>$</b> naranja.</li>
+<li>Revisa la lista y quita con <span class="k">×</span> las que no correspondan (por ejemplo una caseta de una salida que no usas).</li>
+<li>En <b>Ver costo para</b> eliges un tipo de unidad para ver cuánto suma la ruta. Guarda la ruta.</li></ol>
+<div class="tip">Las tarifas son las mismas para todas las empresas y se actualizan solas. Si alguna caseta aparece con <b>costo pendiente</b>, el sistema avisa automáticamente al equipo de Ruta Fija y ya se está trabajando en resolverlo; no tienes que hacer nada.</div>
 <h3>Importar una ruta (GPX / KML)</h3>
 <p>Pulsa <span class="k">Importar GPX / KML</span> y elige el archivo. El trazo se conserva tal cual. Para moverlo o agregarle puntos pulsa <span class="k">Convertir en puntos editables</span> (después revisa que siga las calles que quieres).</p>
 <h3>Editar o eliminar</h3>
@@ -120,6 +125,7 @@ th{background:var(--alt);font-weight:800}
 
 <h2 id="asignar"><span class="n">5</span>Asignar</h2>
 <ol><li>Elige la <b>ruta</b>, el <b>operador</b> y la <b>fecha</b>. Opcional: una nota («Recoger tarima en andén 3»).</li><li>Pulsa <span class="k">Asignar ruta</span>. Al operador le aparece de inmediato en su app con aviso de voz.</li></ol>
+<p>Si la ruta tiene casetas, debajo de la unidad aparece el <b>número de casetas y el costo</b> según el tipo de esa unidad. Ese costo queda guardado en la asignación, aunque después cambien las tarifas. Si falta algún costo verás un aviso; el equipo de Ruta Fija ya recibió la alerta.</p>
 <p>Abajo ves las asignaciones del día elegido con su estado: <b>Pendiente</b>, <b>En curso</b> o <b>Terminada</b>, hora de inicio y fin y porcentaje de avance. Las pendientes se pueden <span class="k">Quitar</span>.</p>
 
 <h3>Compartir el seguimiento con tu cliente</h3>
@@ -133,12 +139,15 @@ th{background:var(--alt);font-weight:800}
 
 <h2 id="catalogos"><span class="n">★</span>Catálogos: operaciones y unidades</h2>
 <ul><li><b>Operaciones</b>: vienen <b>Foráneo</b> y <b>Dedicado</b>. Agrega las que necesites (Local, Exportación, etc.), cámbiales el nombre escribiendo sobre él, o quítalas con <span class="k">×</span>.</li>
-<li><b>Unidades</b>: registra número económico y placas de cada unidad.</li>
+<li><b>Unidades</b>: registra número económico, placas y <b>tipo de unidad</b> (obligatorio). El tipo sigue la clasificación de las casetas: <b>A</b> auto o pickup, <b>B2–B4</b> autobuses, <b>C2</b> rabón o camioneta de 3.5 t, <b>C3</b> torton, <b>C5</b> tractocamión sencillo de 5 ejes, <b>C6</b> de 6 ejes, <b>C9</b> full, etc. A las unidades que ya tenías les aparece el selector en rojo hasta que les pongas tipo.</li>
 <li>En <span class="k">Usuarios</span>, el administrador asigna a cada operador su <b>operación</b> y su <b>unidad habitual</b>.</li>
 <li>En <span class="k">Asignar</span>, al elegir operador se llenan solas su operación y su unidad; puedes cambiarlas para ese viaje.</li></ul>
 <div class="tip">Si quitas o renombras una operación o unidad, los viajes anteriores conservan el nombre que tenían en los reportes.</div>
 
+<p class="note">Datos de casetas y tarifas: API de Ruteo SAKBÉ, INEGI.</p>
+
 <h2 id="historial"><span class="n">6</span>Reportes</h2>
+<p><b>Casetas:</b> el resumen muestra el costo de casetas <b>planeado</b> (según la unidad al asignar) y el de las casetas <b>cruzadas</b>, que la app del operador registra al pasar por cada una (también le avisa con voz unos 2 km antes, con el costo). El detalle de cada viaje, el PDF y el CSV incluyen estos datos.</p>
 <ol><li>Elige el rango de fechas y los filtros que necesites: <b>operador, unidad, operación, tipo</b> (rutas o geocercas) y <b>estado</b>. Pulsa <span class="k">Buscar</span>.</li>
 <li>Arriba verás los totales: asignaciones, terminadas, salidas de ruta, km recorridos, espera promedio en el cliente y tiempo promedio para reportarse. Abajo, una tabla <b>agrupada</b> por operación, operador, unidad, día o ruta (elígelo en «Agrupar por»).</li>
 <li>Toca un recorrido para verlo en el mapa: <b>verde claro</b> es la ruta planeada, <b>azul</b> el recorrido real y los <b>puntos rojos</b> donde se salió de la ruta.</li>
@@ -164,14 +173,14 @@ th{background:var(--alt);font-weight:800}
 <li><span class="k">Generar código nuevo</span> invalida el anterior (útil si el código se compartió de más). Quienes ya están dentro no se ven afectados.</li></ul>
 <div class="tip">Nadie puede quitarse ni cambiarse el perfil a sí mismo, para que la empresa nunca se quede sin administrador.</div>
 
-<h2 id="donativo"><span class="n">8</span>Versión de prueba y donativo</h2>
+<h2 id="aportacion"><span class="n">8</span>Versión de prueba y aportación</h2>
 <p>Las empresas nuevas empiezan con una <b>prueba gratis de 30 días</b>: 1 usuario de panel (quien creó la empresa) y 1 operador activo, con todas las funciones.</p>
 <ul><li>Arriba del panel verás cuántos días te quedan y una barra de avance. En los últimos 7 días el aviso cambia a naranja y en los últimos 3 a rojo; además aparece un recordatorio al entrar.</li>
-<li><b>Al terminar los 30 días</b> el panel y la app de los operadores quedan en pausa: solo se puede usar la pestaña <span class="k">Donativo</span> para hacer la aportación. Tus rutas e historial se conservan.</li>
-<li><b>15 días después de vencer</b>, si la empresa no se activó, se eliminan la empresa, sus rutas, su historial y todas las cuentas de panel y de operadores. La fecha exacta aparece en la pestaña Donativo.</li></ul>
+<li><b>Al terminar los 30 días</b> el panel y la app de los operadores quedan en pausa: solo se puede usar la pestaña <span class="k">Aportación</span> para hacerla. Tus rutas e historial se conservan.</li>
+<li><b>15 días después de vencer</b>, si la empresa no se activó, se eliminan la empresa, sus rutas, su historial y todas las cuentas de panel y de operadores. La fecha exacta aparece en la pestaña Aportación.</li></ul>
 <ul><li>Para cambiar de operador en la versión de prueba, primero quita al actual y luego acepta al nuevo.</li>
-<li>Para tener más usuarios, entra a la pestaña <span class="k">Donativo</span>: ahí están los datos bancarios y, si está disponible, el botón para pagar con tarjeta.</li>
-<li>Después de pagar, llena <b>Ya hice mi donativo</b> (monto, fecha y folio) y pulsa <span class="k">Avisar</span>. Cuando se confirme, la empresa pasa a <b>Versión completa</b> sin límite de usuarios y el aviso cambia a «Confirmado».</li></ul>
+<li>Para tener más usuarios, entra a la pestaña <span class="k">Aportación</span>: ahí están los datos bancarios y, si está disponible, el botón para pagar con tarjeta.</li>
+<li>Después de pagar, llena <b>Ya hice mi aportación</b> (monto, fecha y folio) y pulsa <span class="k">Avisar</span>. Cuando se confirme, la empresa pasa a <b>Versión completa</b> sin límite de usuarios y el aviso cambia a «Confirmado».</li></ul>
 
 <h2 id="cuenta"><span class="n">9</span>Mi cuenta</h2>
 <ul><li><span class="k">Salir</span> (arriba a la derecha) cierra tu sesión.</li>
@@ -185,7 +194,7 @@ th{background:var(--alt);font-weight:800}
 <tr><td>La ruta no sigue la calle que quiero</td><td>Arrastra la línea verde hacia esa calle para crear un punto de paso, o agrega «Pasar por» desde el buscador.</td></tr>
 <tr><td>El buscador no encuentra una dirección</td><td>Prueba con menos detalle (calle y ciudad), un lugar conocido cercano, coordenadas o un enlace de Google Maps.</td></tr>
 <tr><td>«Ese código de empresa no existe»</td><td>El código cambió. Copia el actual en Usuarios y compártelo de nuevo.</td></tr>
-<tr><td>Solo veo la pestaña Donativo</td><td>La prueba gratis terminó. Haz la aportación y avísala; al confirmarse, todo se reactiva solo.</td></tr>
+<tr><td>Solo veo la pestaña Aportación</td><td>La prueba gratis terminó. Haz la aportación y avísala; al confirmarse, todo se reactiva solo.</td></tr>
 <tr><td>No puedo aceptar a otro usuario</td><td>Si la empresa está en versión de prueba, ya tiene su límite. Quita al operador actual o activa la versión completa.</td></tr>
 <tr><td>«Sin permiso»</td><td>Tu perfil no permite esa acción (por ejemplo, Base intentando aceptar usuarios). Pídeselo a un administrador.</td></tr>
 </tbody></table>
