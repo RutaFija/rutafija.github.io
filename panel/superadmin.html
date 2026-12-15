@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
 <meta name="theme-color" content="#1c1f22">
 <meta name="robots" content="noindex">
@@ -44,6 +45,12 @@ input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(
 .err{color:var(--rojo);font-weight:700;min-height:22px;margin-top:10px}
 [hidden]{display:none!important}
 h3{font-size:16px;margin:18px 0 6px}
+#tMap{height:520px;border-radius:12px;border:1px solid var(--line);margin:8px 0 4px}
+.tpin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e8890c;color:#fff;font-weight:800;font-size:13px;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.tpin.inc{border-color:var(--rojo);box-shadow:0 0 0 2px var(--rojo)}.tpin.no{background:#7a7f85}.tpin.ok{background:#0a6b3c}.tpin.new{background:#2b6cb0}
+.leaflet-popup-content{margin:12px;min-width:250px;color:#16191b}.leaflet-popup-content input{font-size:14px;padding:8px;background:#fff;color:#16191b}
+.pp .btn{min-height:32px;padding:4px 10px;font-size:13px;margin:6px 4px 0 0}.pp .r{font-size:13px;margin-top:8px;line-height:1.4}.pp .mut{color:#5d646b;font-size:12px}
+.maptools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.maptools .on{background:#2b6cb0;color:#fff}
 details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summary{cursor:pointer}
 .tg{display:grid;}@media(max-width:700px){#tAdd{grid-template-columns:1fr!important}}.tg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 8px}.tg label{margin-top:6px;font-size:13px}.tg input{padding:7px}
 .chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:auto;margin:0}
@@ -79,6 +86,10 @@ details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summa
     <div><button class="btn pri" id="tSync">Sincronizar con INEGI</button><button class="btn" id="tCsv">Exportar catálogo (CSV / Excel)</button></div>
     <h3>Avisos de las empresas (casetas sin costo)</h3>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Ruta</th><th>Problema</th><th>Fecha</th><th></th></tr></thead><tbody id="tAl"></tbody></table></div>
+    <h3>Mapa de casetas</h3>
+    <div class="maptools"><button class="btn" id="mAdd">➕ Agregar caseta en el mapa</button><button class="btn" id="mChkAll">Verificar con INEGI las no verificadas</button><span class="mut" id="mMsg">Toca una caseta para cambiar su nombre, moverla o verificarla con el INEGI.</span></div>
+    <div id="tMap"></div>
+    <p class="mut" style="margin-top:2px">🟢 verificada con INEGI · 🟠 sin verificar · ⚪ el INEGI no tiene caseta en ese punto · borde rojo: tarifas incompletas</p>
     <h3>Casetas</h3>
     <form id="tAdd" class="card" style="padding:12px;margin-bottom:10px;display:grid;grid-template-columns:2fr 2fr auto;gap:8px;align-items:end">
       <label style="margin:0">Nombre de la caseta<input id="aN" maxlength="80" required placeholder="Caseta Salida Arco Norte San Martín"></label>
@@ -95,6 +106,7 @@ details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summa
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
+<script src="vendor/leaflet.js"></script>
 <script src="config.js"></script>
 <script src="geo.js"></script>
 <script>
@@ -152,34 +164,107 @@ async function skTolls(P,tipos,prog){const lines=[];for(const p of P){try{lines.
   return G;}
 let TOLLS=[],ALERTS=[],TSYNC=false;
 async function loadTolls(){try{const [t,a]=await Promise.all([db.collection('tolls').get(),db.collection('tollAlerts').get()]);
-    TOLLS=t.docs.map(d=>({id:d.id,...d.data()}));ALERTS=a.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.ts?.seconds||0)-(x.ts?.seconds||0));renderTolls();}
+    TOLLS=t.docs.map(d=>({id:d.id,...d.data()}));initMap();ALERTS=a.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.ts?.seconds||0)-(x.ts?.seconds||0));renderTolls();}
   catch(er){$('tSum').textContent='No se pudo leer el catálogo de casetas: '+(er.message||er)+'. Publica las reglas versión 11.';}}
 const usedTipos=()=>[...new Set(Object.values(ACCS).flatMap(a=>(a.units||[]).map(u=>u.tipo)).filter(Boolean))];
-function renderTolls(){const tp=TIPOS.map(([k])=>k),miss=TOLLS.filter(x=>tp.some(k=>x.c?.[k]==null)).length;let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}
+function renderTolls(){try{drawMap();}catch(_){}const tp=TIPOS.map(([k])=>k),miss=TOLLS.filter(x=>tp.some(k=>x.c?.[k]==null)).length;let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}
   $('tSum').innerHTML=`${TOLLS.length} casetas · ${miss} con tarifas incompletas (de los 12 tipos de vehículo)${last?` · última sincronización ${new Date(last).toLocaleString('es-MX')}`:''}${hasSakbe()?'':' · <b style="color:var(--rojo)">Falta la llave sakbeKey en config.js</b>'}`;
   $('tAl').innerHTML=ALERTS.length?ALERTS.map(a=>`<tr data-al="${esc(a.id)}"><td><b>${esc(a.accName||ACCS[a.acc]?.name||a.acc)}</b><div class="mut">${esc(a.by)}</div></td><td>${esc(a.route)}</td><td>${esc(a.detail)}</td><td>${a.ts?a.ts.toDate().toLocaleString('es-MX'):''}</td><td><button class="btn" data-t="res">Resuelto</button></td></tr>`).join(''):'<tr><td class="empty" colspan="5">Sin avisos.</td></tr>';
   const q=($('tQ').value||'').toLowerCase().trim(),L_=TOLLS.filter(x=>!q||x.name.toLowerCase().includes(q)).sort((a,b)=>{const ma=tp.some(k=>a.c?.[k]==null),mb=tp.some(k=>b.c?.[k]==null);return ma!==mb?(ma?-1:1):a.name.localeCompare(b.name);});
   $('tList').innerHTML=L_.length?L_.slice(0,300).map(x=>{const c=x.c||{},pend=tp.filter(k=>c[k]==null);
-    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):x.src==='INEGI'?'INEGI':'manual'}${x.accName?' · detectada por '+esc(x.accName):''}</span></summary>
+    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.chk==='ok'?'✔ INEGI '+(x.chkD??'')+' m':x.chk==='no'?'✖ no está en INEGI':'sin verificar'} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):x.src==='INEGI'?'INEGI':'manual'}${x.accName?' · detectada por '+esc(x.accName):''}</span></summary>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>Nombre<input data-tf="name" value="${esc(x.name)}" maxlength="80"></label><label>Coordenadas<input data-tf="ll" value="${x.lat}, ${x.lng}"></label></div>
       <div class="tg">${TIPOS.map(([k,l])=>`<label title="${esc(l)}">${k}<input type="number" min="0" step="0.01" data-tc="${k}" value="${c[k]??''}"></label>`).join('')}</div>
       <label class="chk"><input type="checkbox" data-tlock="1"${x.lock?' checked':''}> Tarifa fija (no actualizar con INEGI)</label>
-      <div style="margin-top:8px"><a class="btn" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=16/${x.lat}/${x.lng}">Ver en mapa</a><button class="btn warn" data-t="tdel">Quitar caseta</button></div></details>`;}).join(''):'<div class="empty">Sin casetas todavía. Se agregan al sincronizar las rutas de las empresas.</div>';}
+      <div style="margin-top:8px"><button class="btn" data-t="goto">Ver en el mapa</button><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.lat},${x.lng}">Google Maps</a><button class="btn warn" data-t="tdel">Quitar caseta</button></div></details>`;}).join(''):'<div class="empty">Sin casetas todavía. Se agregan al sincronizar las rutas de las empresas.</div>';}
 $('tQ').oninput=renderTolls;
+/* ---------- Mapa de casetas ---------- */
+let MAP=null,MLAY=null,ADDING=false,OPEN=null;const MK={};
+function initMap(){if(MAP)return;MAP=L.map('tMap',{zoomControl:true}).setView([23.6,-102.5],5);
+  L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:CONFIG.tilesAttribution}).addTo(MAP);MLAY=L.layerGroup().addTo(MAP);
+  MAP.on('click',e=>{if(!ADDING)return;setAdding(false);newTollAt([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]);});
+  setTimeout(()=>{MAP.invalidateSize();if(TOLLS.length)MAP.fitBounds(L.latLngBounds(TOLLS.map(x=>[x.lat,x.lng])).pad(.1));},200);}
+const incomplete=x=>TIPOS.some(([k])=>x.c?.[k]==null);
+const tIcon=x=>L.divIcon({className:'',html:`<div class="tpin ${x.chk==='ok'?'ok':x.chk==='no'?'no':''} ${incomplete(x)?'inc':''}">$</div>`,iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]});
+function popHtml(x){const c=x.c||{},n=TIPOS.filter(([k])=>c[k]!=null).length;
+  return `<div class="pp" data-pid="${esc(x.id)}"><label style="margin:0;font-size:12px">Nombre<input class="pn" value="${esc(x.name)}" maxlength="80"></label>
+  <div class="mut" style="margin-top:4px">${x.lat}, ${x.lng}${x.accName?' · detectada por '+esc(x.accName):''}</div>
+  <div class="r">${x.chk==='ok'?`✔ El INEGI tiene esta caseta (a ${x.chkD} m).`:x.chk==='no'?'✖ El INEGI no tiene caseta en este punto.':'Sin verificar con el INEGI.'}<br>Tarifas: ${n}/12${c.C5!=null?` · C5 $${c.C5}`:''}${c.C9!=null?` · C9 $${c.C9}`:''}${x.lock?' · <b>tarifa fija</b>':''}</div>
+  <div class="r pres"></div>
+  <button class="btn pri" data-p="save">Guardar nombre</button><button class="btn" data-p="chk">Verificar con INEGI</button><button class="btn" data-p="move">Mover</button><button class="btn" data-p="list">Tarifas</button></div>`;}
+function drawMap(){if(!MAP)return;MLAY.clearLayers();Object.keys(MK).forEach(k=>delete MK[k]);
+  TOLLS.forEach(x=>{const m=L.marker([x.lat,x.lng],{icon:tIcon(x),title:x.name}).bindTooltip(esc(x.name)).bindPopup(()=>popHtml(x),{maxWidth:320}).addTo(MLAY);
+    m.on('popupopen',()=>OPEN=x.id);m.on('popupclose',()=>{if(OPEN===x.id)OPEN=null;});
+    m.on('dragend',async()=>{const p=m.getLatLng(),ll=[+p.lat.toFixed(6),+p.lng.toFixed(6)];m.dragging.disable();
+      try{await db.doc('tolls/'+x.id).update({lat:ll[0],lng:ll[1],chk:FV().delete(),chkD:FV().delete(),updatedAt:ST()});x.lat=ll[0];x.lng=ll[1];delete x.chk;delete x.chkD;mMsg(`«${x.name}» movida. Verifícala con el INEGI.`);renderTolls();focusToll(x.id);}
+      catch(er){mMsg('Error: '+(er.message||er));}});
+    MK[x.id]=m;});
+  if(OPEN&&MK[OPEN])MK[OPEN].openPopup();}
+const FV=()=>firebase.firestore.FieldValue;
+const mMsg=t=>$('mMsg').textContent=t;
+function focusToll(id){const m=MK[id];if(!m)return;$('tMap').scrollIntoView({behavior:'smooth',block:'center'});MAP.setView(m.getLatLng(),15);setTimeout(()=>m.openPopup(),300);}
+function setAdding(v){ADDING=v;$('mAdd').classList.toggle('on',v);$('tMap').style.cursor=v?'crosshair':'';mMsg(v?'Toca en el mapa el lugar exacto de la caseta (acerca el mapa todo lo que puedas).':'Toca una caseta para cambiar su nombre, moverla o verificarla con el INEGI.');}
+$('mAdd').onclick=()=>setAdding(!ADDING);
+function newTollAt(ll){const near=TOLLS.find(x=>hav([x.lat,x.lng],ll)<400);if(near){mMsg(`Ya existe «${near.name}» a menos de 400 m.`);focusToll(near.id);return;}
+  const tmp=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="tpin new">$</div>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]})}).addTo(MAP);
+  tmp.bindPopup(`<div class="pp"><b>Nueva caseta</b><div class="mut">${ll[0]}, ${ll[1]}</div><label style="margin:6px 0 0;font-size:12px">Nombre<input class="nn" maxlength="80" placeholder="Caseta …"></label><button class="btn pri" data-n="ok">Guardar y verificar con INEGI</button><button class="btn" data-n="no">Cancelar</button><div class="r nres"></div></div>`,{maxWidth:320,closeOnClick:false}).openPopup();
+  tmp.on('popupclose',()=>{if(!tmp._saved)MAP.removeLayer(tmp);});
+  setTimeout(()=>{const el=tmp.getPopup().getElement();if(!el)return;el.querySelector('.nn').focus();
+    el.querySelector('[data-n="no"]').onclick=()=>MAP.closePopup();
+    el.querySelector('[data-n="ok"]').onclick=async ev=>{const nm=el.querySelector('.nn').value.trim();if(!nm){el.querySelector('.nres').textContent='Escribe el nombre.';return;}ev.target.disabled=true;
+      try{const doc={name:nm.slice(0,80),lat:ll[0],lng:ll[1],c:{},src:'manual',createdAt:ST(),updatedAt:ST()};const ref=await db.collection('tolls').add(doc);
+        tmp._saved=true;MAP.removeLayer(tmp);const x={id:ref.id,...doc};TOLLS.push(x);renderTolls();focusToll(x.id);verifyToll(x);}
+      catch(er){ev.target.disabled=false;el.querySelector('.nres').textContent='Error: '+(er.message||er);}};},50);}
+/* Verificar una caseta con el INEGI: ruta corta que cruce el punto y busca la caseta del INEGI más cercana */
+function readPts(d,base){const out=[];(Array.isArray(d)?d:[]).forEach(s_=>{if(!s_.punto_caseta)return;let g;try{g=gj(s_.punto_caseta);}catch(_){return;}const co=g&&g.coordinates;if(!co)return;const c=parseFloat(s_.costo_caseta);out.push({ll:[+co[1],+co[0]],c:isFinite(c)?c:null,d:hav([+co[1],+co[0]],base)});});return out;}
+async function inegiAt(ll,prog){let best=null;
+  for(const off of [0.03,0.08]){for(const [p1,p2] of [[[ll[0],ll[1]-off],[ll[0],ll[1]+off]],[[ll[0]-off,ll[1]],[ll[0]+off,ll[1]]],[[ll[0]-off,ll[1]-off],[ll[0]+off,ll[1]+off]],[[ll[0]-off,ll[1]+off],[ll[0]+off,ll[1]-off]]]){
+      let a,b;try{a=await skLine(p1);b=await skLine(p2);}catch(_){continue;}
+      const Q={id_i:a.id_routing_net,source_i:a.source,target_i:a.target,id_f:b.id_routing_net,source_f:b.source,target_f:b.target};
+      for(const m of ['detalle_c','detalle_o']){prog&&prog();let d;try{d=await sk(m,{...Q,v:8});}catch(_){continue;}
+        readPts(d,ll).forEach(p=>{if(!best||p.d<best.d)best={...p,m,Q};});
+        if(best&&best.d<150)break;}
+      if(best&&best.d<150)break;}
+    if(best&&best.d<400)break;}
+  if(!best||best.d>=400)return {found:false,near:best};
+  const c={};for(const [k] of TIPOS){prog&&prog();try{const d=await sk(best.m,{...best.Q,v:TV[k]});const p=readPts(d,best.ll).sort((u,v)=>u.d-v.d)[0];if(p&&p.d<300&&p.c!=null)c[k]=p.c;}catch(_){}}
+  return {found:true,d:Math.round(best.d),ll:best.ll,c};}
+async function verifyToll(x,quiet){if(!hasSakbe()){mMsg('Falta la llave sakbeKey en config.js.');return;}
+  let k=0;const show=t=>{const el=MK[x.id]&&MK[x.id].getPopup()&&MK[x.id].getPopup().getElement();const r=el&&el.querySelector('.pres');if(r)r.textContent=t;if(!quiet)mMsg(t);};
+  show(`Consultando INEGI para «${x.name}»…`);
+  let R_;try{R_=await inegiAt([x.lat,x.lng],()=>show(`Consultando INEGI para «${x.name}»… (${++k})`));}catch(er){show('No respondió el INEGI: '+(er.message||er));return;}
+  const u={chkAt:ST(),updatedAt:ST()};
+  if(R_.found){u.chk='ok';u.chkD=R_.d;if(!x.lock&&Object.keys(R_.c).length){Object.entries(R_.c).forEach(([t,v])=>u['c.'+t]=v);u.src='INEGI';u.syncAt=ST();}}
+  else u.chk='no';
+  try{await db.doc('tolls/'+x.id).update(u);x.chk=u.chk;if(R_.found){x.chkD=R_.d;if(!x.lock)x.c={...(x.c||{}),...R_.c};}}catch(er){show('Error al guardar: '+(er.message||er));return;}
+  renderTolls();if(!quiet)focusToll(x.id);
+  const msg=R_.found?`✔ «${x.name}»: el INEGI tiene caseta a ${R_.d} m. ${x.lock?'Tarifa fija: no se cambiaron precios.':`Tarifas del INEGI: ${Object.keys(R_.c).length}/12${R_.c.C5!=null?` (C5 $${R_.c.C5})`:''}.`}`
+    :`✖ «${x.name}»: el INEGI no tiene caseta a menos de 400 m.${R_.near?` La más cercana del INEGI está a ${(R_.near.d/1000).toFixed(1)} km (${R_.near.ll[0].toFixed(5)}, ${R_.near.ll[1].toFixed(5)}).`:''}`;
+  setTimeout(()=>show(msg),350);return R_;}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-p]');if(!b)return;const id=b.closest('[data-pid]').dataset.pid,x=TOLLS.find(z=>z.id===id);if(!x)return;
+  if(b.dataset.p==='save'){const v=b.closest('.pp').querySelector('.pn').value.trim();if(!v)return;b.disabled=true;
+    try{await db.doc('tolls/'+id).update({name:v.slice(0,80),updatedAt:ST()});x.name=v.slice(0,80);mMsg(`Nombre guardado: «${x.name}».`);renderTolls();}catch(er){mMsg('Error: '+(er.message||er));b.disabled=false;}}
+  if(b.dataset.p==='chk'){b.disabled=true;await verifyToll(x);}
+  if(b.dataset.p==='move'){MAP.closePopup();MK[id].dragging.enable();mMsg(`Arrastra «${x.name}» a su lugar exacto y suéltala.`);}
+  if(b.dataset.p==='list'){$('tQ').value=x.name;renderTolls();const d=document.querySelector(`details[data-tid="${id}"]`);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'});}}});
+$('mChkAll').onclick=async()=>{const L_=TOLLS.filter(x=>!x.chk);if(!L_.length){mMsg('Todas las casetas ya están verificadas.');return;}const b=$('mChkAll');b.disabled=true;let ok=0,no=0;
+  for(const [i,x] of L_.entries()){b.textContent=`Verificando ${i+1}/${L_.length}…`;const r=await verifyToll(x,true);if(r&&r.found)ok++;else if(r)no++;}
+  b.disabled=false;b.textContent='Verificar con INEGI las no verificadas';mMsg(`Verificación terminada: ${ok} confirmadas por el INEGI, ${no} sin caseta del INEGI en ese punto (revísalas: grises en el mapa).`);};
 $('tAdd').onsubmit=async e=>{e.preventDefault();const m=$('aLL').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
   if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}
   const ll=[+m[1],+m[2]],near=TOLLS.find(x=>hav([x.lat,x.lng],ll)<400);if(near){$('tSum').textContent=`Ya existe «${near.name}» a menos de 400 m de ese punto.`;return;}
   try{const doc={name:$('aN').value.trim().slice(0,80),lat:ll[0],lng:ll[1],c:{},src:'manual',createdAt:ST(),updatedAt:ST()};const ref=await db.collection('tolls').add(doc);
-    TOLLS.push({id:ref.id,...doc});$('aN').value=$('aLL').value='';$('tQ').value=doc.name;renderTolls();const d=document.querySelector(`[data-tid="${ref.id}"]`);if(d)d.open=true;}
+    TOLLS.push({id:ref.id,...doc});$('aN').value=$('aLL').value='';$('tQ').value=doc.name;renderTolls();const d=document.querySelector(`[data-tid="${ref.id}"]`);if(d)d.open=true;const x=TOLLS.find(z=>z.id===ref.id);focusToll(ref.id);if(x)verifyToll(x);}
   catch(er){$('tSum').textContent='Error: '+(er.message||er);}};
 $('tList').addEventListener('change',async e=>{const d=e.target.closest('[data-tid]');if(!d)return;const id=d.dataset.tid,FV=firebase.firestore.FieldValue;let u=null;
   if(e.target.dataset.tlock)u={lock:e.target.checked};
-  else if(e.target.dataset.tf==='ll'){const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}u={lat:+m[1],lng:+m[2]};}
+  else if(e.target.dataset.tf==='ll'){const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}u={lat:+m[1],lng:+m[2],chk:firebase.firestore.FieldValue.delete(),chkD:firebase.firestore.FieldValue.delete()};}
   else if(e.target.dataset.tf){const v=e.target.value.trim();if(!v)return;u={name:v};}
   else if(e.target.dataset.tc){const v=e.target.value.trim();if(v!==''&&!(+v>=0&&+v<1e6))return;u={['c.'+e.target.dataset.tc]:v===''?FV.delete():Math.round(+v*100)/100};}
-  if(!u)return;try{await db.doc('tolls/'+id).update({...u,updatedAt:ST()});const x=TOLLS.find(z=>z.id===id);if(x){if('lock' in u)x.lock=u.lock;if(u.name)x.name=u.name;if(u.lat!=null){x.lat=u.lat;x.lng=u.lng;}if(e.target.dataset.tc){x.c=x.c||{};if(e.target.value==='')delete x.c[e.target.dataset.tc];else x.c[e.target.dataset.tc]=+e.target.value;}}}
+  if(!u)return;try{await db.doc('tolls/'+id).update({...u,updatedAt:ST()});const x=TOLLS.find(z=>z.id===id);if(x){if('lock' in u)x.lock=u.lock;if(u.name)x.name=u.name;if(u.lat!=null){x.lat=u.lat;x.lng=u.lng;delete x.chk;delete x.chkD;renderTolls();}if(e.target.dataset.tc){x.c=x.c||{};if(e.target.value==='')delete x.c[e.target.dataset.tc];else x.c[e.target.dataset.tc]=+e.target.value;}}}
   catch(er){$('tSum').textContent='Error: '+(er.message||er);}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-t]');if(!b)return;
+  if(b.dataset.t==='goto'){const id=b.closest('[data-tid]').dataset.tid;focusToll(id);return;}
   if(b.dataset.t==='res'){const id=b.closest('[data-al]').dataset.al;b.disabled=true;try{await db.doc('tollAlerts/'+id).delete();ALERTS=ALERTS.filter(a=>a.id!==id);renderTolls();}catch(_){b.disabled=false;}}
   if(b.dataset.t==='tdel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Quitar caseta';},3500);return;}
     const id=b.closest('[data-tid]').dataset.tid;try{await db.doc('tolls/'+id).delete();TOLLS=TOLLS.filter(x=>x.id!==id);renderTolls();}catch(er){$('tSum').textContent='Error: '+(er.message||er);}}});
