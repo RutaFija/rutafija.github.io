@@ -91,8 +91,66 @@ app/            App Android (Capacitor 7)
   www/index.html  Pantallas del chofer y navegación
   scripts/        Ajustes automáticos del proyecto Android
   firma.keystore  Llave de firma (no borrar)
-panel/          Panel web e instalador para choferes
-comun/          config.js (tus datos) y geo.js (cálculos de ruta)
+panel/          Panel web, instalador, política de privacidad y página para eliminar cuenta
+comun/          config.js (tus datos), geo.js (cálculos de ruta) y cuenta.js (eliminar cuenta)
 firestore.rules Reglas de seguridad de la base de datos
 .github/workflows/compilar.yml  Compilación automática
 ```
+
+## Páginas legales
+
+- `privacidad.html`: política de privacidad. Llena `legal` en `comun/config.js` (responsable, correo y domicilio); mientras esté vacío, la página muestra esos campos marcados en amarillo.
+- `eliminar-cuenta.html`: cualquier operador o usuario del panel puede borrar su cuenta sin instalar nada. También se puede desde la app (Mis rutas → Eliminar mi cuenta) y desde el panel (Usuarios → Mi cuenta).
+
+Ambas direcciones son las que pide Google Play al publicar.
+
+## Versión de prueba y aportaciones
+
+- Toda empresa nueva empieza en **versión de prueba**: 1 usuario de panel (quien la creó) y 1 operador activo. Las reglas de Firebase hacen cumplir el límite.
+- Las empresas que ya existían antes de este cambio quedan con **versión completa**.
+- En el panel, la pestaña **Aportación** muestra tus datos bancarios y el link de pago con tarjeta (se llenan en `comun/config.js`, sección `apoyo`). La empresa avisa «Ya hice mi aportación» con monto, fecha y folio.
+- Tú revisas los avisos en `…/ruta-fija/superadmin.html` y pulsas **Confirmar y activar**. Ahí también puedes activar o regresar a prueba cualquier empresa.
+
+### Darte de alta como super administrador (una sola vez)
+
+1. En Firebase: **Authentication → Usuarios**. Copia el **UID de usuario** de tu correo (si aún no tienes cuenta, créala primero entrando al panel).
+2. **Firestore Database → Datos → + Iniciar colección**. ID de la colección: `superadmins`. ID del documento: pega tu UID. Agrega un campo `nombre` (texto) con tu nombre y pulsa **Guardar**.
+3. Abre `…/ruta-fija/superadmin.html` y entra con ese correo.
+
+## Direcciones del sitio (versión 1.8)
+
+| Página | Archivo |
+|---|---|
+| Página principal (servicios) | `index.html` |
+| Panel de control | `panel.html` |
+| Instalar app del operador | `instalar.html` |
+| Manual del panel | `manual-panel.html` |
+| Manual del operador (también dentro de la app) | `manual-operador.html` |
+| Super administrador | `superadmin.html` |
+
+## Quitar el usuario de GitHub del link (sitio en https://rutafija.github.io/)
+
+1. En GitHub pulsa **+ → New organization → Free**. Nombre: `rutafija` (si ya existe, prueba `rutafijamx` u otro). Elige «My personal account» y omite las invitaciones.
+2. En el repositorio `ruta-fija`: **Settings → General → Danger Zone → Transfer ownership**. Nuevo dueño: tu organización. Escribe el nombre del repositorio para confirmar.
+3. Ya en la organización: **Settings → General → Repository name** → `rutafija.github.io` (el nombre de la organización + `.github.io`) → **Rename**.
+4. **Settings → Pages**: confirma que **Source** diga **GitHub Actions**.
+5. Lanza la compilación (pestaña **Actions → Run workflow**). Al terminar, el sitio queda en `https://rutafija.github.io/`.
+6. En Firebase: **Authentication → Configuración → Dominios autorizados → Agregar dominio** → `rutafija.github.io`.
+7. Comparte el nuevo link de instalación con los operadores y que reinstalen la app encima. El link anterior (`alainmlopezu.github.io/ruta-fija/`) deja de funcionar.
+
+Si algún día compras un dominio propio (por ejemplo `rutafija.mx`), en el repositorio crea una variable **Settings → Secrets and variables → Actions → Variables → SITE_URL** con `https://www.rutafija.mx/` para que la app use esa dirección.
+
+## Prueba de 30 días (versión 2.0)
+
+- Cada empresa nueva tiene 30 días de prueba desde su creación. El panel muestra los días que quedan; en los últimos 7 el aviso es naranja y en los últimos 3, rojo.
+- Al vencer, el panel solo deja la pestaña Aportación y la app del operador queda en pausa. Las reglas de Firebase hacen cumplir el bloqueo.
+- 15 días después, la empresa aparece en **superadmin.html → Vencidas para eliminar**. El botón borra la empresa, rutas, historial, avisos de aportación y todas sus cuentas de panel y operadores (sus correos pueden volver a registrarse desde cero).
+- En superadmin también puedes dar **+15 días de prueba** a una empresa.
+- Para que la eliminación sea totalmente automática (sin entrar a superadmin) se requiere el plan Blaze de Firebase y una función programada.
+
+## Seguimiento compartido y reportes (versión 2.4)
+
+- Página pública `seguimiento.html#<id>`: la ve cualquier persona con el link, sin cuenta. Muestra ubicación, avance, hora estimada, zona del cliente y confirmación de arribo. No muestra desvíos. Deja de funcionar cuando vence.
+- Requiere las reglas versión 5 (colección `tracks`).
+- Envíos programados: el panel prepara el mensaje cuando ocurre el momento elegido; un usuario debe pulsar «Enviar».
+- Exportar: PDF del recorrido (con mapa), PDF de la lista, resumen por WhatsApp/correo, link al reporte (7 días).
