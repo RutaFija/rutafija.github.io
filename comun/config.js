@@ -46,7 +46,7 @@ window.CONFIG = {
     linkPago: "https://mpago.la/2vXL81u",             // Link de pago con tarjeta (Mercado Pago, Stripe, etc.)
     mensaje: ""               // Texto propio para la versión de prueba (opcional)
   },
-sakbeKey: DeoDSy8b-egJX-OSa2-9JA8-WPYvm8T7EOxQ,
+sakbeKey: "DeoDSy8b-egJX-OSa2-9JA8-WPYvm8T7EOxQ",
   // Cada cuántos segundos la app manda la ubicación del chofer al panel.
   liveEverySeconds: 15
 };
