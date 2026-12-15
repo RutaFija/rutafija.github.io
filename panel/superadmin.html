@@ -87,9 +87,9 @@ details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summa
     <h3>Avisos de las empresas (casetas sin costo)</h3>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Ruta</th><th>Problema</th><th>Fecha</th><th></th></tr></thead><tbody id="tAl"></tbody></table></div>
     <h3>Mapa de casetas</h3>
-    <div class="maptools"><button class="btn" id="mAdd">➕ Agregar caseta en el mapa</button><button class="btn" id="mChkAll">Verificar con INEGI las no verificadas</button><span class="mut" id="mMsg">Toca una caseta para cambiar su nombre, moverla o verificarla con el INEGI.</span></div>
+    <div class="maptools"><button class="btn" id="mAdd">➕ Agregar caseta en el mapa</button><button class="btn" id="mChkAll">Verificar con INEGI las no verificadas</button><button class="btn" id="mChkRe">Volver a verificar todas</button><span class="mut" id="mMsg">Toca una caseta para cambiar su nombre, moverla o verificarla con el INEGI.</span></div>
     <div id="tMap"></div>
-    <p class="mut" style="margin-top:2px">🟢 verificada con INEGI · 🟠 sin verificar · ⚪ el INEGI no tiene caseta en ese punto · borde rojo: tarifas incompletas</p>
+    <p class="mut" style="margin-top:2px">🟢 verificada con INEGI · 🟠 sin verificar · ⚪ no se pudo confirmar con el INEGI · borde rojo: tarifas incompletas</p>
     <h3>Casetas</h3>
     <form id="tAdd" class="card" style="padding:12px;margin-bottom:10px;display:grid;grid-template-columns:2fr 2fr auto;gap:8px;align-items:end">
       <label style="margin:0">Nombre de la caseta<input id="aN" maxlength="80" required placeholder="Caseta Salida Arco Norte San Martín"></label>
@@ -172,7 +172,7 @@ function renderTolls(){try{drawMap();}catch(_){}const tp=TIPOS.map(([k])=>k),mis
   $('tAl').innerHTML=ALERTS.length?ALERTS.map(a=>`<tr data-al="${esc(a.id)}"><td><b>${esc(a.accName||ACCS[a.acc]?.name||a.acc)}</b><div class="mut">${esc(a.by)}</div></td><td>${esc(a.route)}</td><td>${esc(a.detail)}</td><td>${a.ts?a.ts.toDate().toLocaleString('es-MX'):''}</td><td><button class="btn" data-t="res">Resuelto</button></td></tr>`).join(''):'<tr><td class="empty" colspan="5">Sin avisos.</td></tr>';
   const q=($('tQ').value||'').toLowerCase().trim(),L_=TOLLS.filter(x=>!q||x.name.toLowerCase().includes(q)).sort((a,b)=>{const ma=tp.some(k=>a.c?.[k]==null),mb=tp.some(k=>b.c?.[k]==null);return ma!==mb?(ma?-1:1):a.name.localeCompare(b.name);});
   $('tList').innerHTML=L_.length?L_.slice(0,300).map(x=>{const c=x.c||{},pend=tp.filter(k=>c[k]==null);
-    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.chk==='ok'?'✔ INEGI '+(x.chkD??'')+' m':x.chk==='no'?'✖ no está en INEGI':'sin verificar'} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):x.src==='INEGI'?'INEGI':'manual'}${x.accName?' · detectada por '+esc(x.accName):''}</span></summary>
+    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.chk==='ok'?'✔ INEGI '+(x.chkD??'')+' m':x.chk==='no'?'✖ sin confirmar':'sin verificar'} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):x.src==='INEGI'?'INEGI':'manual'}${x.accName?' · detectada por '+esc(x.accName):''}</span></summary>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>Nombre<input data-tf="name" value="${esc(x.name)}" maxlength="80"></label><label>Coordenadas<input data-tf="ll" value="${x.lat}, ${x.lng}"></label></div>
       <div class="tg">${TIPOS.map(([k,l])=>`<label title="${esc(l)}">${k}<input type="number" min="0" step="0.01" data-tc="${k}" value="${c[k]??''}"></label>`).join('')}</div>
       <label class="chk"><input type="checkbox" data-tlock="1"${x.lock?' checked':''}> Tarifa fija (no actualizar con INEGI)</label>
@@ -189,7 +189,7 @@ const tIcon=x=>L.divIcon({className:'',html:`<div class="tpin ${x.chk==='ok'?'ok
 function popHtml(x){const c=x.c||{},n=TIPOS.filter(([k])=>c[k]!=null).length;
   return `<div class="pp" data-pid="${esc(x.id)}"><label style="margin:0;font-size:12px">Nombre<input class="pn" value="${esc(x.name)}" maxlength="80"></label>
   <div class="mut" style="margin-top:4px">${x.lat}, ${x.lng}${x.accName?' · detectada por '+esc(x.accName):''}</div>
-  <div class="r">${x.chk==='ok'?`✔ El INEGI tiene esta caseta (a ${x.chkD} m).`:x.chk==='no'?'✖ El INEGI no tiene caseta en este punto.':'Sin verificar con el INEGI.'}<br>Tarifas: ${n}/12${c.C5!=null?` · C5 $${c.C5}`:''}${c.C9!=null?` · C9 $${c.C9}`:''}${x.lock?' · <b>tarifa fija</b>':''}</div>
+  <div class="r">${x.chk==='ok'?`✔ El INEGI tiene esta caseta (a ${x.chkD} m).`:x.chk==='no'?'✖ No se pudo confirmar con el INEGI (revisa la ubicación).':'Sin verificar con el INEGI.'}<br>Tarifas: ${n}/12${c.C5!=null?` · C5 $${c.C5}`:''}${c.C9!=null?` · C9 $${c.C9}`:''}${x.lock?' · <b>tarifa fija</b>':''}</div>
   <div class="r pres"></div>
   <button class="btn pri" data-p="save">Guardar nombre</button><button class="btn" data-p="chk">Verificar con INEGI</button><button class="btn" data-p="move">Mover</button><button class="btn" data-p="list">Tarifas</button></div>`;}
 function drawMap(){if(!MAP)return;MLAY.clearLayers();Object.keys(MK).forEach(k=>delete MK[k]);
@@ -217,18 +217,36 @@ function newTollAt(ll){const near=TOLLS.find(x=>hav([x.lat,x.lng],ll)<400);if(ne
       catch(er){ev.target.disabled=false;el.querySelector('.nres').textContent='Error: '+(er.message||er);}};},50);}
 /* Verificar una caseta con el INEGI: ruta corta que cruce el punto y busca la caseta del INEGI más cercana */
 function readPts(d,base){const out=[];(Array.isArray(d)?d:[]).forEach(s_=>{if(!s_.punto_caseta)return;let g;try{g=gj(s_.punto_caseta);}catch(_){return;}const co=g&&g.coordinates;if(!co)return;const c=parseFloat(s_.costo_caseta);out.push({ll:[+co[1],+co[0]],c:isFinite(c)?c:null,d:hav([+co[1],+co[0]],base)});});return out;}
-async function inegiAt(ll,prog){let best=null;
-  for(const off of [0.03,0.08]){for(const [p1,p2] of [[[ll[0],ll[1]-off],[ll[0],ll[1]+off]],[[ll[0]-off,ll[1]],[ll[0]+off,ll[1]]],[[ll[0]-off,ll[1]-off],[ll[0]+off,ll[1]+off]],[[ll[0]-off,ll[1]+off],[ll[0]+off,ll[1]-off]]]){
-      let a,b;try{a=await skLine(p1);b=await skLine(p2);}catch(_){continue;}
-      const Q={id_i:a.id_routing_net,source_i:a.source,target_i:a.target,id_f:b.id_routing_net,source_f:b.source,target_f:b.target};
-      for(const m of ['detalle_c','detalle_o']){prog&&prog();let d;try{d=await sk(m,{...Q,v:8});}catch(_){continue;}
-        readPts(d,ll).forEach(p=>{if(!best||p.d<best.d)best={...p,m,Q};});
-        if(best&&best.d<150)break;}
-      if(best&&best.d<150)break;}
-    if(best&&best.d<400)break;}
-  if(!best||best.d>=400)return {found:false,near:best};
-  const c={};for(const [k] of TIPOS){prog&&prog();try{const d=await sk(best.m,{...best.Q,v:TV[k]});const p=readPts(d,best.ll).sort((u,v)=>u.d-v.d)[0];if(p&&p.d<300&&p.c!=null)c[k]=p.c;}catch(_){}}
-  return {found:true,d:Math.round(best.d),ll:best.ll,c};}
+/* Rutas de todas las empresas (para verificar sobre el mismo camino por el que se detectó la caseta) */
+let ROUTES=null;
+async function allRoutes(){if(ROUTES)return ROUTES;ROUTES=[];
+  for(const a of Object.values(ACCS)){try{const q=await db.collection(`accounts/${a.id}/routes`).get();q.forEach(d=>{const r=d.data();if(r.kind==='geo'||!r.g)return;try{const C=dec(r.g);if(C.length>1)ROUTES.push({C,cum:cumul(C)});}catch(_){}});}catch(_){}}
+  return ROUTES;}
+function onRoute(C,cum,ll){let b={d:Infinity,at:0};for(let k=0;k<C.length-1;k++){const q=RF.segInfo(ll,C[k],C[k+1]);if(q.d<b.d)b={d:q.d,at:cum[k]+q.t*(cum[k+1]-cum[k])};}return b;}
+/* Prueba un par de líneas del INEGI (origen → destino) y devuelve la caseta del INEGI más cercana al punto */
+async function tryPair(a,b,ll,prog,best){const Q={id_i:a.id_routing_net,source_i:a.source,target_i:a.target,id_f:b.id_routing_net,source_f:b.source,target_f:b.target};
+  for(const m of ['detalle_c','detalle_o']){prog&&prog();let d;try{d=await sk(m,{...Q,v:8});}catch(_){continue;}
+    readPts(d,ll).forEach(p=>{if(!best.p||p.d<best.p.d)best.p={...p,m,Q};});if(best.p&&best.p.d<150)return true;}
+  return false;}
+async function inegiAt(ll,prog){const best={p:null};const L_=async q=>{try{return await skLine(q);}catch(_){return null;}};
+  // 1) Sobre las rutas guardadas que pasan por la caseta: tramo de ~12 km antes y después, siguiendo la carretera
+  const RS=(await allRoutes()).map(r=>({r,o:onRoute(r.C,r.cum,ll)})).filter(z=>z.o.d<400).sort((u,v)=>u.o.d-v.o.d).slice(0,3);
+  for(const {r,o} of RS){for(const span of [12000,30000]){const tot=r.cum[r.cum.length-1];
+      const A=RF.pointAt(r.C,r.cum,Math.max(0,o.at-span))[0],B=RF.pointAt(r.C,r.cum,Math.min(tot,o.at+span))[0];
+      const a=await L_(A),b=await L_(B);if(a&&b&&await tryPair(a,b,ll,prog,best))break;}
+    if(best.p&&best.p.d<150)break;}
+  // 2) Desde la línea de la propia caseta hacia puntos cercanos, y entre puntos opuestos alrededor
+  if(!best.p||best.p.d>=150){const T=await L_(ll);
+    for(const off of [0.05,0.12]){const P=[[ll[0],ll[1]-off],[ll[0],ll[1]+off],[ll[0]-off,ll[1]],[ll[0]+off,ll[1]],[ll[0]-off,ll[1]-off],[ll[0]+off,ll[1]+off],[ll[0]-off,ll[1]+off],[ll[0]+off,ll[1]-off]];
+      const Ls=[];for(const q of P)Ls.push(await L_(q));
+      for(let k=0;k<P.length;k+=2){const a=Ls[k],b=Ls[k+1];
+        if(a&&b&&await tryPair(a,b,ll,prog,best))break;
+        if(T&&a&&await tryPair(a,T,ll,prog,best))break;
+        if(T&&b&&await tryPair(T,b,ll,prog,best))break;}
+      if(best.p&&best.p.d<150)break;}}
+  const bp=best.p;if(!bp||bp.d>=400)return {found:false,near:bp};
+  const c={};for(const [k] of TIPOS){prog&&prog();try{const d=await sk(bp.m,{...bp.Q,v:TV[k]});const p=readPts(d,bp.ll).sort((u,v)=>u.d-v.d)[0];if(p&&p.d<300&&p.c!=null)c[k]=p.c;}catch(_){}}
+  return {found:true,d:Math.round(bp.d),ll:bp.ll,c};}
 async function verifyToll(x,quiet){if(!hasSakbe()){mMsg('Falta la llave sakbeKey en config.js.');return;}
   let k=0;const show=t=>{const el=MK[x.id]&&MK[x.id].getPopup()&&MK[x.id].getPopup().getElement();const r=el&&el.querySelector('.pres');if(r)r.textContent=t;if(!quiet)mMsg(t);};
   show(`Consultando INEGI para «${x.name}»…`);
@@ -239,7 +257,7 @@ async function verifyToll(x,quiet){if(!hasSakbe()){mMsg('Falta la llave sakbeKey
   try{await db.doc('tolls/'+x.id).update(u);x.chk=u.chk;if(R_.found){x.chkD=R_.d;if(!x.lock)x.c={...(x.c||{}),...R_.c};}}catch(er){show('Error al guardar: '+(er.message||er));return;}
   renderTolls();if(!quiet)focusToll(x.id);
   const msg=R_.found?`✔ «${x.name}»: el INEGI tiene caseta a ${R_.d} m. ${x.lock?'Tarifa fija: no se cambiaron precios.':`Tarifas del INEGI: ${Object.keys(R_.c).length}/12${R_.c.C5!=null?` (C5 $${R_.c.C5})`:''}.`}`
-    :`✖ «${x.name}»: el INEGI no tiene caseta a menos de 400 m.${R_.near?` La más cercana del INEGI está a ${(R_.near.d/1000).toFixed(1)} km (${R_.near.ll[0].toFixed(5)}, ${R_.near.ll[1].toFixed(5)}).`:''}`;
+    :`✖ «${x.name}»: no se pudo confirmar con el INEGI a menos de 400 m.${R_.near?` La más cercana del INEGI está a ${(R_.near.d/1000).toFixed(1)} km (${R_.near.ll[0].toFixed(5)}, ${R_.near.ll[1].toFixed(5)}).`:''}`;
   setTimeout(()=>show(msg),350);return R_;}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-p]');if(!b)return;const id=b.closest('[data-pid]').dataset.pid,x=TOLLS.find(z=>z.id===id);if(!x)return;
   if(b.dataset.p==='save'){const v=b.closest('.pp').querySelector('.pn').value.trim();if(!v)return;b.disabled=true;
@@ -247,9 +265,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-p]')
   if(b.dataset.p==='chk'){b.disabled=true;await verifyToll(x);}
   if(b.dataset.p==='move'){MAP.closePopup();MK[id].dragging.enable();mMsg(`Arrastra «${x.name}» a su lugar exacto y suéltala.`);}
   if(b.dataset.p==='list'){$('tQ').value=x.name;renderTolls();const d=document.querySelector(`details[data-tid="${id}"]`);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'});}}});
+async function chkMany(L_,b,lbl){b.disabled=true;let ok=0,no=0;
+  for(const [i,x] of L_.entries()){b.textContent=`Verificando ${i+1}/${L_.length}…`;const r=await verifyToll(x,true);if(r&&r.found)ok++;else if(r)no++;}
+  b.disabled=false;b.textContent=lbl;mMsg(`Verificación terminada: ${ok} confirmadas por el INEGI, ${no} sin confirmar (grises en el mapa; revisa su ubicación).`);}
+$('mChkRe').onclick=()=>{const b=$('mChkRe');if(!b.dataset.sure){b.dataset.sure=1;b.textContent=`¿Verificar las ${TOLLS.length}? Toca otra vez`;setTimeout(()=>{delete b.dataset.sure;b.textContent='Volver a verificar todas';},4000);return;}
+  delete b.dataset.sure;chkMany([...TOLLS].sort((u,v)=>(u.chk==='no'?0:1)-(v.chk==='no'?0:1)),b,'Volver a verificar todas');};
 $('mChkAll').onclick=async()=>{const L_=TOLLS.filter(x=>!x.chk);if(!L_.length){mMsg('Todas las casetas ya están verificadas.');return;}const b=$('mChkAll');b.disabled=true;let ok=0,no=0;
   for(const [i,x] of L_.entries()){b.textContent=`Verificando ${i+1}/${L_.length}…`;const r=await verifyToll(x,true);if(r&&r.found)ok++;else if(r)no++;}
-  b.disabled=false;b.textContent='Verificar con INEGI las no verificadas';mMsg(`Verificación terminada: ${ok} confirmadas por el INEGI, ${no} sin caseta del INEGI en ese punto (revísalas: grises en el mapa).`);};
+  b.disabled=false;b.textContent='Verificar con INEGI las no verificadas';mMsg(`Verificación terminada: ${ok} confirmadas por el INEGI, ${no} sin confirmar (grises en el mapa; revisa su ubicación).`);};
 $('tAdd').onsubmit=async e=>{e.preventDefault();const m=$('aLL').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
   if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}
   const ll=[+m[1],+m[2]],near=TOLLS.find(x=>hav([x.lat,x.lng],ll)<400);if(near){$('tSum').textContent=`Ya existe «${near.name}» a menos de 400 m de ese punto.`;return;}
