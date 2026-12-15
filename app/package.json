@@ -1,6 +1,6 @@
 {
   "name": "ruta-fija-chofer",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "private": true,
   "description": "App Android para choferes de Ruta Fija",
   "dependencies": {
