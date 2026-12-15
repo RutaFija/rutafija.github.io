@@ -32,7 +32,7 @@ window.CONFIG = {
   geocoder: "https://nominatim.openstreetmap.org/search",
   geocoderCountry: "mx",
 
-  // Donativos: datos que ven las empresas en la pestaña «Donativo» del panel.
+  // Aportación: datos que ven las empresas en la pestaña «Aportación» del panel.
   // Deja vacío ("") lo que no quieras mostrar.
   apoyo: {
     pestana: "Aportación",      // Nombre de la pestaña
@@ -41,12 +41,12 @@ window.CONFIG = {
     clabe: "1270 1001 3836 0664 08",                // CLABE interbancaria (18 dígitos)
     cuenta: "3010 1383 6066 40",               // Número de cuenta (opcional)
     tarjeta: "4027 6600 5508 1717",              // Número de tarjeta para depósito en OXXO u otro (opcional)
-    concepto: "Aportacion 'Empresa'",             // Ej. "Donativo Ruta Fija + nombre de tu empresa"
+    concepto: "Aportacion 'Empresa'",             // Ej. "Aportación Ruta Fija + nombre de tu empresa"
     montoSugerido: "$250.00 pesos",        // Ej. "$500 MXN"
     linkPago: "https://mpago.la/2vXL81u",             // Link de pago con tarjeta (Mercado Pago, Stripe, etc.)
     mensaje: ""               // Texto propio para la versión de prueba (opcional)
   },
-
+sakbeKey: DeoDSy8b-egJX-OSa2-9JA8-WPYvm8T7EOxQ,
   // Cada cuántos segundos la app manda la ubicación del chofer al panel.
   liveEverySeconds: 15
 };
