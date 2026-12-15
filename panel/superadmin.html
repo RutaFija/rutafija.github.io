@@ -45,7 +45,7 @@ input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(
 [hidden]{display:none!important}
 h3{font-size:16px;margin:18px 0 6px}
 details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summary{cursor:pointer}
-.tg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 8px}.tg label{margin-top:6px;font-size:13px}.tg input{padding:7px}
+.tg{display:grid;}@media(max-width:700px){#tAdd{grid-template-columns:1fr!important}}.tg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 8px}.tg label{margin-top:6px;font-size:13px}.tg input{padding:7px}
 .chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:auto;margin:0}
 @media(max-width:700px){.tg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){thead{display:none}tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 12px}td.n{text-align:left}}
@@ -76,13 +76,18 @@ details.tl{border-bottom:1px solid var(--line);padding:8px 12px}details.tl summa
     <div style="margin-top:8px"><button class="btn warn" id="delAll" hidden>Eliminar todas las vencidas</button></div>
     <h2>Casetas y tarifas <span class="mut">(catálogo único para todas las empresas)</span></h2>
     <p class="mut" id="tSum"></p>
-    <div><button class="btn pri" id="tSync">Sincronizar con INEGI</button></div>
+    <div><button class="btn pri" id="tSync">Sincronizar con INEGI</button><button class="btn" id="tCsv">Exportar catálogo (CSV / Excel)</button></div>
     <h3>Avisos de las empresas (casetas sin costo)</h3>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Ruta</th><th>Problema</th><th>Fecha</th><th></th></tr></thead><tbody id="tAl"></tbody></table></div>
     <h3>Casetas</h3>
+    <form id="tAdd" class="card" style="padding:12px;margin-bottom:10px;display:grid;grid-template-columns:2fr 2fr auto;gap:8px;align-items:end">
+      <label style="margin:0">Nombre de la caseta<input id="aN" maxlength="80" required placeholder="Caseta Salida Arco Norte San Martín"></label>
+      <label style="margin:0">Coordenadas (copiadas de Google Maps)<input id="aLL" required placeholder="19.2834, -98.4211"></label>
+      <button class="btn pri">Agregar caseta</button>
+    </form>
     <input id="tQ" placeholder="Buscar caseta por nombre" style="max-width:360px;margin-bottom:8px">
     <div class="card" id="tList"></div>
-    <p class="mut">Fuente: API de Ruteo SAKBÉ, INEGI (tarifas actualizadas por el INEGI en abril, julio y noviembre). La sincronización corre sola una vez por semana al abrir esta página. Marca «Tarifa fija» para conservar un precio capturado a mano.</p>
+    <p class="mut">Fuente: API de Ruteo SAKBÉ, INEGI (tarifas actualizadas por el INEGI en abril, julio y noviembre). La sincronización trae las tarifas de los 12 tipos de vehículo (A, B2–B4, C2–C9) y corre sola una vez por semana al abrir esta página; puede tardar varios minutos. Marca «Tarifa fija» para conservar un precio capturado a mano.</p>
     <h2>Empresas</h2>
     <div class="card"><table><thead><tr><th>Empresa</th><th>Versión</th><th>Usuarios activos</th><th>Aportaciones confirmadas</th><th></th></tr></thead><tbody id="accs"></tbody></table></div>
   </div>
@@ -150,22 +155,29 @@ async function loadTolls(){try{const [t,a]=await Promise.all([db.collection('tol
     TOLLS=t.docs.map(d=>({id:d.id,...d.data()}));ALERTS=a.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.ts?.seconds||0)-(x.ts?.seconds||0));renderTolls();}
   catch(er){$('tSum').textContent='No se pudo leer el catálogo de casetas: '+(er.message||er)+'. Publica las reglas versión 11.';}}
 const usedTipos=()=>[...new Set(Object.values(ACCS).flatMap(a=>(a.units||[]).map(u=>u.tipo)).filter(Boolean))];
-function renderTolls(){const tp=usedTipos(),miss=TOLLS.filter(x=>tp.some(k=>x.c?.[k]==null)).length;let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}
-  $('tSum').innerHTML=`${TOLLS.length} casetas · ${miss} con costos pendientes para los tipos en uso (${tp.join(', ')||'ninguna empresa ha puesto tipo a sus unidades'})${last?` · última sincronización ${new Date(last).toLocaleString('es-MX')}`:''}${hasSakbe()?'':' · <b style="color:var(--rojo)">Falta la llave sakbeKey en config.js</b>'}`;
+function renderTolls(){const tp=TIPOS.map(([k])=>k),miss=TOLLS.filter(x=>tp.some(k=>x.c?.[k]==null)).length;let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}
+  $('tSum').innerHTML=`${TOLLS.length} casetas · ${miss} con tarifas incompletas (de los 12 tipos de vehículo)${last?` · última sincronización ${new Date(last).toLocaleString('es-MX')}`:''}${hasSakbe()?'':' · <b style="color:var(--rojo)">Falta la llave sakbeKey en config.js</b>'}`;
   $('tAl').innerHTML=ALERTS.length?ALERTS.map(a=>`<tr data-al="${esc(a.id)}"><td><b>${esc(a.accName||ACCS[a.acc]?.name||a.acc)}</b><div class="mut">${esc(a.by)}</div></td><td>${esc(a.route)}</td><td>${esc(a.detail)}</td><td>${a.ts?a.ts.toDate().toLocaleString('es-MX'):''}</td><td><button class="btn" data-t="res">Resuelto</button></td></tr>`).join(''):'<tr><td class="empty" colspan="5">Sin avisos.</td></tr>';
   const q=($('tQ').value||'').toLowerCase().trim(),L_=TOLLS.filter(x=>!q||x.name.toLowerCase().includes(q)).sort((a,b)=>{const ma=tp.some(k=>a.c?.[k]==null),mb=tp.some(k=>b.c?.[k]==null);return ma!==mb?(ma?-1:1):a.name.localeCompare(b.name);});
   $('tList').innerHTML=L_.length?L_.slice(0,300).map(x=>{const c=x.c||{},pend=tp.filter(k=>c[k]==null);
-    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):'manual'}</span></summary>
-      <label>Nombre<input data-tf="name" value="${esc(x.name)}" maxlength="80"></label>
+    return `<details class="tl" data-tid="${esc(x.id)}"><summary><b>${esc(x.name)}</b> <span class="mut">· ${TIPOS.filter(([k])=>c[k]!=null).length}/12 tarifas${pend.length?` · <span style="color:var(--rojo)">faltan ${esc(pend.join(', '))}</span>`:''} · ${x.lock?'tarifa fija':x.syncAt?'INEGI '+x.syncAt.toDate().toLocaleDateString('es-MX'):x.src==='INEGI'?'INEGI':'manual'}${x.accName?' · detectada por '+esc(x.accName):''}</span></summary>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>Nombre<input data-tf="name" value="${esc(x.name)}" maxlength="80"></label><label>Coordenadas<input data-tf="ll" value="${x.lat}, ${x.lng}"></label></div>
       <div class="tg">${TIPOS.map(([k,l])=>`<label title="${esc(l)}">${k}<input type="number" min="0" step="0.01" data-tc="${k}" value="${c[k]??''}"></label>`).join('')}</div>
       <label class="chk"><input type="checkbox" data-tlock="1"${x.lock?' checked':''}> Tarifa fija (no actualizar con INEGI)</label>
       <div style="margin-top:8px"><a class="btn" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=16/${x.lat}/${x.lng}">Ver en mapa</a><button class="btn warn" data-t="tdel">Quitar caseta</button></div></details>`;}).join(''):'<div class="empty">Sin casetas todavía. Se agregan al sincronizar las rutas de las empresas.</div>';}
 $('tQ').oninput=renderTolls;
+$('tAdd').onsubmit=async e=>{e.preventDefault();const m=$('aLL').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+  if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}
+  const ll=[+m[1],+m[2]],near=TOLLS.find(x=>hav([x.lat,x.lng],ll)<400);if(near){$('tSum').textContent=`Ya existe «${near.name}» a menos de 400 m de ese punto.`;return;}
+  try{const doc={name:$('aN').value.trim().slice(0,80),lat:ll[0],lng:ll[1],c:{},src:'manual',createdAt:ST(),updatedAt:ST()};const ref=await db.collection('tolls').add(doc);
+    TOLLS.push({id:ref.id,...doc});$('aN').value=$('aLL').value='';$('tQ').value=doc.name;renderTolls();const d=document.querySelector(`[data-tid="${ref.id}"]`);if(d)d.open=true;}
+  catch(er){$('tSum').textContent='Error: '+(er.message||er);}};
 $('tList').addEventListener('change',async e=>{const d=e.target.closest('[data-tid]');if(!d)return;const id=d.dataset.tid,FV=firebase.firestore.FieldValue;let u=null;
   if(e.target.dataset.tlock)u={lock:e.target.checked};
+  else if(e.target.dataset.tf==='ll'){const m=e.target.value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){$('tSum').textContent='Coordenadas no válidas. Ejemplo: 19.2834, -98.4211';return;}u={lat:+m[1],lng:+m[2]};}
   else if(e.target.dataset.tf){const v=e.target.value.trim();if(!v)return;u={name:v};}
   else if(e.target.dataset.tc){const v=e.target.value.trim();if(v!==''&&!(+v>=0&&+v<1e6))return;u={['c.'+e.target.dataset.tc]:v===''?FV.delete():Math.round(+v*100)/100};}
-  if(!u)return;try{await db.doc('tolls/'+id).update({...u,updatedAt:ST()});const x=TOLLS.find(z=>z.id===id);if(x){if('lock' in u)x.lock=u.lock;if(u.name)x.name=u.name;if(e.target.dataset.tc){x.c=x.c||{};if(e.target.value==='')delete x.c[e.target.dataset.tc];else x.c[e.target.dataset.tc]=+e.target.value;}}}
+  if(!u)return;try{await db.doc('tolls/'+id).update({...u,updatedAt:ST()});const x=TOLLS.find(z=>z.id===id);if(x){if('lock' in u)x.lock=u.lock;if(u.name)x.name=u.name;if(u.lat!=null){x.lat=u.lat;x.lng=u.lng;}if(e.target.dataset.tc){x.c=x.c||{};if(e.target.value==='')delete x.c[e.target.dataset.tc];else x.c[e.target.dataset.tc]=+e.target.value;}}}
   catch(er){$('tSum').textContent='Error: '+(er.message||er);}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-t]');if(!b)return;
   if(b.dataset.t==='res'){const id=b.closest('[data-al]').dataset.al;b.disabled=true;try{await db.doc('tollAlerts/'+id).delete();ALERTS=ALERTS.filter(a=>a.id!==id);renderTolls();}catch(_){b.disabled=false;}}
@@ -173,7 +185,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
     const id=b.closest('[data-tid]').dataset.tid;try{await db.doc('tolls/'+id).delete();TOLLS=TOLLS.filter(x=>x.id!==id);renderTolls();}catch(er){$('tSum').textContent='Error: '+(er.message||er);}}});
 /* Sincronizar: recorre las rutas con casetas de todas las empresas y trae las tarifas del INEGI */
 async function syncAll(auto){if(TSYNC)return;if(!hasSakbe()){if(!auto)$('tSum').innerHTML+=' · <b>Agrega sakbeKey en config.js.</b>';return;}
-  TSYNC=true;const b=$('tSync');b.disabled=true;let tp=usedTipos();if(!tp.length)tp=['C5'];
+  TSYNC=true;const b=$('tSync');b.disabled=true;const tp=TIPOS.map(([k])=>k);
   let upd=0,created=0,miss=0,routes=[];
   try{for(const a of Object.values(ACCS)){try{const q=await db.collection(`accounts/${a.id}/routes`).get();q.forEach(d=>{const r=d.data();if(r.kind!=='geo'&&r.tl&&r.tl!=='[]')routes.push(r);});}catch(_){}}
     const done=new Set();
@@ -193,6 +205,12 @@ async function syncAll(auto){if(TSYNC)return;if(!hasSakbe()){if(!auto)$('tSum').
     $('tSum').innerHTML+=` · <b>Sincronizado:</b> ${created} nuevas, ${upd} actualizadas${miss?`, ${miss} sin datos en INEGI (captúralas a mano)`:''}.`;}
   finally{TSYNC=false;b.disabled=false;b.textContent='Sincronizar con INEGI';}}
 $('tSync').onclick=()=>syncAll(false);
+/* Exportar todo el catálogo de casetas */
+$('tCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,fd_=t=>t&&t.toDate?t.toDate().toLocaleString('es-MX'):'';
+  const head=['Caseta','Latitud','Longitud','Google Maps','Origen','Detectada por','Tarifa fija','Última sincronización INEGI','Última modificación',...TIPOS.map(([k,l])=>`${k} (${l})`)];
+  const rows=[...TOLLS].sort((a,b)=>a.name.localeCompare(b.name)).map(x=>[x.name,x.lat,x.lng,`https://www.google.com/maps?q=${x.lat},${x.lng}`,x.src||'',x.accName||'',x.lock?'Sí':'No',fd_(x.syncAt),fd_(x.updatedAt),...TIPOS.map(([k])=>x.c?.[k]??'')]);
+  const blob=new Blob(['\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`casetas-ruta-fija-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);};
 function autoSyncAll(){let last=0;try{last=+localStorage.getItem('rf_tsync_all')||0;}catch(_){}if(hasSakbe()&&Date.now()-last>7*DAY)syncAll(true);}
 
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('e').textContent='';
