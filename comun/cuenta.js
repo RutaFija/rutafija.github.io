@@ -43,7 +43,10 @@ window.solicitarIngreso = async function (auth, db, o) {
   if (cur.exists) {
     const x = cur.data(), st = x.status || (x.active === false ? 'removed' : 'active');
     const esPanel = x.role === 'admin' || x.role === 'base', quierePanel = o.role !== 'driver';
-    if (x.accountId === acc && (st === 'pending' || (st === 'active' && esPanel === quierePanel))) return user; // ya es miembro o ya lo pidió
+    if (x.accountId === acc && (st === 'pending' || (st === 'active' && esPanel === quierePanel))) { // ya es miembro o ya lo pidió
+      if (st === 'pending' && !x.verified && !user.emailVerified) await enviarConfirmacion(auth, user);
+      return user;
+    }
     if (esPanel !== quierePanel) await fail(quierePanel
       ? 'Este correo está registrado como operador y solo puede usarse como operador. Para el panel, usa otro correo.'
       : 'Este correo está registrado como usuario del panel. Para la app de operador, usa otro correo.');
@@ -53,8 +56,29 @@ window.solicitarIngreso = async function (auth, db, o) {
       : 'Esta cuenta ya es usuario activo del panel. Pide a un administrador que le cambie el perfil en Usuarios.');
     await ref.delete();
   }
-  await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp(), ...(user.emailVerified ? { verified: true } : {}) });
+  if (!user.emailVerified) await enviarConfirmacion(auth, user);
   return user;
+};
+
+/* Verificación de correo: evita solicitudes con el correo mal escrito.
+   Solo aplica a solicitudes nuevas; las cuentas ya aceptadas siguen funcionando igual. */
+window.enviarConfirmacion = async function (auth, user) {
+  try { auth.languageCode = 'es'; await (user || auth.currentUser).sendEmailVerification(); return true; } catch (e) { return false; }
+};
+/* Revisa sola, cada pocos segundos, si la persona ya abrió el enlace; avisa con onOk. Devuelve la función para detenerla. */
+window.vigilarConfirmacion = function (auth, db, onOk) {
+  let stop = false, h = null;
+  const tick = async () => { if (stop) return; if (await correoConfirmado(auth, db)) { stop = true; onOk && onOk(); return; } h = setTimeout(tick, 6000); };
+  tick();
+  return () => { stop = true; clearTimeout(h); };
+};
+window.correoConfirmado = async function (auth, db) {
+  const u = auth.currentUser; if (!u) return false;
+  try { await u.reload(); } catch (e) {}
+  if (!auth.currentUser.emailVerified) return false;
+  try { await u.getIdToken(true); await db.doc('users/' + u.uid).update({ verified: true }); } catch (e) {}
+  return true;
 };
 
 /* Una sola sesión por cuenta: el último dispositivo que inicia sesión gana.
