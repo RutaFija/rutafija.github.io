@@ -77,6 +77,10 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
     <span class="plate">Ruta Fija</span>
     <h1 id="pTitle">Solicitud enviada</h1>
     <p id="pMsg"></p>
+    <div id="pVer" hidden style="background:#fff3c4;color:#4a3800;border-radius:12px;padding:12px 14px;margin:10px 0">
+      <b>Confirma tu correo</b><p style="margin:4px 0 8px" id="pVerT"></p>
+      <div class="tools" style="margin:0"><button class="btn sm" id="pVerRe">Reenviar correo</button></div>
+    </div>
     <p class="note">Esta pantalla se actualiza sola en cuanto un administrador responda.</p>
     <button class="btn full" id="pOut" style="margin-top:14px">Salir</button>
   </div>
@@ -315,6 +319,12 @@ body.expired #tabs button:not([data-t=don]){display:none}
   </aside>
   <div class="mapwrap"><div id="map"></div></div>
 </div>
+<div id="ndlg" class="dlgbg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="ndT" style="border-top-color:#b38a00">
+  <h2 id="ndT" style="margin:0 0 6px;font-size:22px">Nombre repetido</h2><p id="ndS" style="margin:0 0 10px"></p>
+  <label class="f">Nombre con el que aparecerá<input id="ndName" maxlength="60"></label>
+  <p class="note" id="ndN" style="margin:6px 0 0"></p>
+  <div class="tools"><button class="btn pri" id="ndOk">Guardar</button><button class="btn" id="ndNo">Cancelar</button></div>
+</div></div>
 <div id="dlg" class="dlgbg" hidden><div class="dlgc" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <h2 id="dlgT" style="margin:0 0 4px;font-size:22px">Compartir</h2><p class="note" id="dlgS" style="margin:0 0 10px"></p>
   <textarea id="dlgMsg" rows="4" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;font-size:15px;color:var(--ink)"></textarea>
@@ -411,6 +421,7 @@ $('aReset').onclick=async()=>{const m=$('aMail').value.trim();if(!m){$('aErr').t
 $('oGo').onclick=async()=>{const comp=$('oComp').value.trim(),name=$('oName').value.trim();if(!comp||!name){$('oErr').textContent='Escribe ambos nombres.';return;}
   try{await createCompany(auth.currentUser.uid,auth.currentUser.email,comp,name);boot(auth.currentUser);}catch(er){$('oErr').textContent=errMsg(er);}};
 $('oOut').onclick=$('bOut').onclick=$('pOut').onclick=()=>auth.signOut();
+$('pVerRe').onclick=async()=>{const ok=await enviarConfirmacion(auth);toast(ok?'Te enviamos el correo otra vez. Revisa también Spam.':'Espera un minuto antes de pedir otro correo.',!ok);};
 auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
 
 async function boot(u){
@@ -423,6 +434,8 @@ async function boot(u){
   if(U.role==='driver'){await auth.signOut();show('vAuth');$('aErr').textContent='Esta es una cuenta de operador. Úsala en la app del celular.';return;}
   if(status!=='active'){
     if(status==='pending'){show('vPend');$('pTitle').textContent='Solicitud enviada';$('pMsg').innerHTML=`Pediste acceso a <b>${esc(U.accountName||'la empresa')}</b>. Un administrador debe aceptarte.`;
+      $('pVer').hidden=true;if(!U.verified){$('pVer').hidden=false;$('pVerT').textContent=`Te enviamos un enlace a ${U.email||'tu correo'}. Ábrelo para confirmar tu correo (revisa también Spam). Es obligatorio: tu solicitud le llega al administrador solo cuando lo confirmes. Esta pantalla se actualiza sola.`;
+        unsubs.push(vigilarConfirmacion(auth,db,()=>{$('pVer').hidden=true;toast('Correo confirmado. Tu solicitud ya le llegó al administrador.');}));}
       unsubs.push(db.doc('users/'+u.uid).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending')boot(u);}));return;}
     show('vPend');$('pTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('pMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Si crees que es un error, habla con él.':'Un administrador quitó tu acceso a esta empresa.';return;}
   document.body.classList.toggle('isbase',U.role!=='admin');
@@ -469,9 +482,10 @@ function startCore(){
 function startData(){
   let firstU=true;
   unsubs.push(db.collection('users').where('accountId','==',ACC).onSnapshot(s=>{
+    if(firstU)s.docs.forEach(d=>{const x=d.data();if(x.status==='pending'&&x.verified)NOTIF.add(d.id);});
     DATA.users=s.docs.map(d=>({id:d.id,...d.data(),st:d.data().status||(d.data().active===false?'removed':'active')})).sort((a,b)=>a.name.localeCompare(b.name));
     DATA.drivers=DATA.users.filter(d=>d.role==='driver'&&d.st==='active');
-    if(!firstU&&U.role==='admin')s.docChanges().forEach(ch=>{const x=ch.doc.data();if(ch.type==='added'&&x.status==='pending')toast(`${x.name} pidió acceso como ${x.role==='driver'?'operador':'usuario del panel'}. Revísalo en Usuarios.`,true,8000);});
+    if(!firstU&&U.role==='admin')s.docChanges().forEach(ch=>{const x=ch.doc.data();if(x.status==='pending'&&x.verified&&!NOTIF.has(ch.doc.id)&&(NOTIF.add(ch.doc.id),true))toast(`${x.name} pidió acceso como ${x.role==='driver'?'operador':'usuario del panel'}. Revísalo en Usuarios.`,true,8000);});
     firstU=false;renderDrivers();fillSelects();renderLive();},e=>toast(errMsg(e),true)));
   unsubs.push(col('routes').onSnapshot(s=>{DATA.routes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));renderRoutes();fillSelects();}));
   unsubs.push(db.collection('tolls').onSnapshot(s=>{DATA.tolls=s.docs.map(d=>({id:d.id,...d.data()}));tollPreview();if(!$('editor').hidden)renderTolls();},()=>{}));
@@ -816,7 +830,7 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   $('gGo').disabled=false;};
 /* ---------- Bitácora de cambios (auditoría) ---------- */
 function audit(action,detail){if(!ACC||!U)return;col('audit').add({by:U.uid,byName:U.name||'',action,detail:String(detail||'').slice(0,300),ts:ST()}).catch(()=>{});}
-const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',tolls:'Editó tarifa de caseta',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
+const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',tolls:'Editó tarifa de caseta',user_name:'Cambió nombre',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
 function loadAudit(){if(U.role!=='admin')return;unsubs.push(col('audit').orderBy('ts','desc').limit(60).onSnapshot(s=>{
   $('audBox').hidden=false;$('audList').innerHTML=s.docs.map(d=>{const x=d.data();return `<li class="item"><div class="grow"><div class="t" style="font-size:14px">${esc(AUD[x.action]||x.action)}${x.detail?`: ${esc(x.detail)}`:''}</div><div class="s">${esc(x.byName)} · ${x.ts?x.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`;}).join('')||'<li class="empty">Sin cambios registrados.</li>';},()=>{}));}
 /* ---------- Catálogos: operaciones y unidades ---------- */
@@ -1026,10 +1040,16 @@ $('dNew').onclick=async()=>{if(U.role!=='admin')return;if(!$('dNew').dataset.sur
   try{$('dCode').textContent=await newInvite(ACC,U.accName);toast('Código nuevo listo');audit('invite','');}catch(er){toast(errMsg(er),true);}};
 $('dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(`Operadores: descarga la app en ${$('dInst').textContent}\nPanel: entra a ${location.href.split('#')[0]}#unirme\nCódigo de empresa: ${$('dCode').textContent}`);toast('Copiado con instrucciones');}catch(_){toast('Selecciona el código y cópialo a mano');}};
 const ROLE={admin:'Administrador',base:'Base',driver:'Operador'};
-function uRow(u,actions){return `<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="t">${esc(u.name)}${u.id===U.uid?' <span class="tag">tú</span>':''}</div><div class="s">${esc(u.email)} · ${ROLE[u.role]||''}</div></div>${actions}</li>`;}
+const NOTIF=new Set();
+const normN=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+/* Otras personas de la empresa (aceptadas o pendientes) con el mismo nombre y otro correo */
+const dupsOf=u=>DATA.users.filter(x=>x.id!==u.id&&(x.st==='active'||(x.st==='pending'&&x.verified))&&normN(x.name)===normN(u.name));
+function uRow(u,actions){const dup=(u.st==='active'||u.st==='pending')&&dupsOf(u).length,canRn=U.role==='admin'&&u.id!==U.uid;
+  return `<li class="item" data-id="${esc(u.id)}"><div class="grow"><div class="t">${esc(u.name)}${u.id===U.uid?' <span class="tag">tú</span>':''}${dup?' <span class="tag pending">Nombre repetido</span>':''}</div><div class="s">${esc(u.email)} · ${ROLE[u.role]||''}${canRn&&dup?` · <button class="lnk" data-a="rn" style="background:none;border:0;padding:0;color:var(--verde2,#0a6b3c);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">Cambiar nombre</button>`:''}</div></div>${actions}</li>`;}
 function renderDrivers(){
   const isA=U.role==='admin',us=DATA.users;
-  const pend=us.filter(u=>u.st==='pending');
+  /* Solo se ven las solicitudes con el correo confirmado (es obligatorio) */
+  const pend=us.filter(u=>u.st==='pending'&&u.verified);
   $('reqN').hidden=!pend.length;$('reqN').textContent=pend.length;
   $('reqBox').hidden=!pend.length;$('baseNote').hidden=isA;
   /* Un operador siempre es operador; un usuario de panel solo alterna entre Administrador y Base */
@@ -1046,15 +1066,28 @@ function renderDrivers(){
 }
 $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||U.role!=='admin')return;
   const u=DATA.users.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!u||u.id===U.uid)return;const a=b.dataset.a;
+  if(a==='rn'){const nm=await askName(u,'Cambiar nombre');if(nm==null||nm===u.name)return;
+    try{await db.doc('users/'+u.id).update({name:nm});audit('user_name',`${u.name} → ${nm}`);toast(`Nombre cambiado a ${nm}`);}catch(er){toast(errMsg(er),true);}return;}
+  let newName=null;
+  if(a==='ok'&&dupsOf(u).length){newName=await askName(u,'Nombre repetido');if(newName==null)return;}
   if((a==='rm'||a==='no')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},3500);return;}
   let role=b.closest('[data-id]').querySelector('select[data-a=pick]')?.value||u.role;if(u.role==='driver')role='driver';else if(role==='driver')role='base';
-  const upd=a==='ok'?{status:'active',role,active:true}:a==='no'?{status:'rejected'}:{status:'removed'};
+  const upd=a==='ok'?{status:'active',role,active:true,...(newName&&newName!==u.name?{name:newName}:{})}:a==='no'?{status:'rejected'}:{status:'removed'};
   try{if(!await setUser(u,upd))return;audit(a==='ok'?'user_ok':a==='no'?'user_no':'user_rm',`${u.name} (${u.email||''})${a==='ok'?' como '+ROLE[role]:''}`);toast(a==='ok'?`${u.name} aceptado como ${ROLE[role]}`:a==='no'?`Solicitud de ${u.name} negada`:`${u.name} ya no tiene acceso`);}catch(er){toast(errMsg(er),true);}});
 $('t-drv').addEventListener('change',async e=>{const da=e.target.dataset.a;if((da==='dop'||da==='dunit')&&U.role==='admin'){const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
   try{await db.doc('users/'+u.id).update({[da==='dop'?'op':'unit']:e.target.value});toast(`${u.name}: ${da==='dop'?'operación':'unidad'} actualizada`);audit(da==='dop'?'user_op':'user_unit',`${u.name}: ${da==='dop'?(opName(e.target.value)||'Sin operación'):(unitName(e.target.value)||'Sin unidad')}`);}catch(er){toast(errMsg(er),true);}return;}
   if(e.target.dataset.a!=='role'||U.role!=='admin')return;const u=DATA.users.find(x=>x.id===e.target.closest('[data-id]').dataset.id);
   if(u.role==='driver'||e.target.value==='driver'){toast('Un operador no puede cambiar a perfil de panel, ni al revés.',true);e.target.value=u.role;return;}
   try{if(!await setUser(u,{role:e.target.value})){e.target.value=u.role;return;}toast(`${u.name} ahora es ${ROLE[e.target.value]}`);audit('user_role',`${u.name}: ${ROLE[e.target.value]}`);}catch(er){toast(errMsg(er),true);e.target.value=u.role;}});
+/* Diálogo para el nombre: avisa si ya hay alguien con el mismo nombre y otro correo */
+function askName(u,title){return new Promise(res=>{const d=dupsOf(u);
+  $('ndT').textContent=title;
+  $('ndS').innerHTML=d.length?`Ya hay ${d.length>1?'otras personas':'otra persona'} con el nombre <b>${esc(u.name)}</b>: ${d.map(x=>`${esc(x.email)} (${x.st==='pending'?'pendiente':ROLE[x.role]})`).join(', ')}. Puedes cambiar el nombre de <b>${esc(u.email)}</b> para distinguirlos (por ejemplo, agregar el apellido o la unidad).`:`Cambia el nombre de <b>${esc(u.email)}</b>.`;
+  $('ndName').value=u.name;const chk=()=>{const v=$('ndName').value.trim(),again=DATA.users.some(x=>x.id!==u.id&&(x.st==='active'||x.st==='pending')&&normN(x.name)===normN(v));
+    $('ndN').textContent=!v?'Escribe un nombre.':again?'Este nombre todavía se repite. Puedes guardarlo así, pero será difícil distinguirlos.':'';$('ndOk').disabled=!v;};
+  $('ndName').oninput=chk;chk();$('ndlg').hidden=false;setTimeout(()=>$('ndName').focus(),50);
+  const done=v=>{$('ndlg').hidden=true;$('ndOk').onclick=$('ndNo').onclick=null;res(v);};
+  $('ndOk').onclick=()=>done($('ndName').value.trim().replace(/\s+/g,' ').slice(0,60));$('ndNo').onclick=()=>done(null);});}
 /* Versión de prueba: 1 usuario de panel (el creador) y 1 operador activo */
 async function setUser(u,upd){
   const willActive=(upd.status??u.st)==='active',role=upd.role??u.role;
