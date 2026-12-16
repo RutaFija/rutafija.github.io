@@ -149,6 +149,10 @@ h2{font-size:22px;margin:6px 0 10px}
 </section>
 <section id="sWait" class="screen" hidden style="background:var(--verde);display:grid;place-items:center">
   <div class="card"><span class="plate">Ruta Fija</span><h1 id="wTitle">Solicitud enviada</h1><p id="wMsg"></p>
+  <div id="wVer" hidden style="background:#fff3c4;color:#4a3800;border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left">
+    <b>Confirma tu correo</b><p style="margin:4px 0 10px" id="wVerT"></p>
+    <button class="btn full" id="wVerRe">Reenviar correo</button>
+  </div>
   <p class="note">Esta pantalla se actualiza sola cuando te respondan.</p><button class="btn full" id="wOut" style="margin-top:14px">Salir</button></div>
 </section>
 <section id="boot" class="screen" style="background:var(--verde);display:grid;place-items:center;color:#fff;text-align:center"><div><span class="plate">Ruta Fija</span><p style="font-size:18px;margin-top:18px">Cargando…</p></div></section>
@@ -195,7 +199,7 @@ firebase.initializeApp(CONFIG.firebase);
 setTimeout(()=>{if(!$('boot').hidden)$('boot').querySelector('p').textContent='Sigue cargando… Revisa que tengas internet.';},12000);
 const auth=firebase.auth(),db=firebase.firestore(),ST=()=>firebase.firestore.FieldValue.serverTimestamp();
 db.enablePersistence().catch(()=>{});
-let ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false,sessStop=null;
+let verStop=null,ME=null,ACC=null,UID=null,listUnsub=null,NAV=null,registering=false,sessStop=null;
 const show=s=>['boot','sWait','sLogin','sList','sNav'].forEach(id=>$(id).hidden=id!==s);
 const col=p=>db.collection(`accounts/${ACC}/${p}`);
 
@@ -213,7 +217,8 @@ $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lG
       registering=false;await boot(user);}
   }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
   $('lGo').disabled=false;};
-$('bOut').onclick=$('wOut').onclick=()=>{if(listUnsub)listUnsub();if(sessStop){sessStop();sessStop=null;}auth.signOut();};
+$('wVerRe').onclick=async()=>{const ok=await enviarConfirmacion(auth);toast(ok?'Te enviamos el correo otra vez. Revisa también Spam.':'Espera un minuto antes de pedir otro correo.',6000);};
+$('bOut').onclick=$('wOut').onclick=()=>{if(verStop){verStop();verStop=null;}if(listUnsub)listUnsub();if(sessStop){sessStop();sessStop=null;}auth.signOut();};
 auth.onAuthStateChanged(u=>{if(!registering)boot(u);});
 
 async function boot(u){
@@ -224,6 +229,9 @@ async function boot(u){
   ME=d.data();UID=u.uid;ACC=ME.accountId;
   const status=ME.status||(ME.active===false?'removed':'active');
   if(status==='pending'){show('sWait');$('wTitle').textContent='Solicitud enviada';$('wMsg').textContent=`Pediste entrar a ${ME.accountName||'la empresa'}. Un administrador debe aceptarte para que veas tus rutas.`;
+    $('wVer').hidden=true;if(verStop){verStop();verStop=null;}
+    if(!ME.verified){$('wVer').hidden=false;$('wVerT').textContent=`Te enviamos un enlace a ${ME.email||'tu correo'}. Ábrelo para confirmar tu correo (revisa también Spam). Es obligatorio: tu solicitud le llega al administrador solo cuando lo confirmes. Esta pantalla se actualiza sola.`;
+      verStop=vigilarConfirmacion(auth,db,()=>{verStop=null;$('wVer').hidden=true;toast('Correo confirmado. Tu solicitud ya le llegó al administrador.');});}
     listUnsub=db.doc('users/'+UID).onSnapshot(x=>{const st=x.data()?.status;if(st&&st!=='pending'){listUnsub();listUnsub=null;boot(u);}});return;}
   if(status!=='active'){show('sWait');$('wTitle').textContent=status==='rejected'?'Acceso negado':'Acceso retirado';$('wMsg').textContent=status==='rejected'?'Un administrador negó tu solicitud. Habla con tu despachador.':'Un administrador quitó tu acceso. Habla con tu despachador.';return;}
   /* Empresa en prueba vencida: la app queda en pausa hasta que se active */
