@@ -57,6 +57,7 @@ label.f input{display:block;width:100%;margin-top:4px;padding:12px;border:1px so
     <label class="f">Contraseña<input id="lPass" type="password" required minlength="6" autocomplete="current-password"></label>
     <div class="err" id="lErr"></div>
     <button class="btn pri full big" id="lGo">Entrar</button>
+    <button type="button" class="btn full" id="lReset" style="margin-top:8px;background:transparent">Olvidé mi contraseña</button>
     <p class="note" style="text-align:center;margin-top:14px"><a href="#" class="manOpen">Manual del operador</a> · <a class="lnk" data-url="privacidad.html" href="#">Política de privacidad</a></p>
   </form>
 </section>
@@ -205,7 +206,10 @@ const col=p=>db.collection(`accounts/${ACC}/${p}`);
 
 /* ---------- Acceso ---------- */
 let mode='in';
-function setMode(m){mode=m;$('sgIn').classList.toggle('on',m==='in');$('sgUp').classList.toggle('on',m==='up');$('upOnly').hidden=m!=='up';$('lGo').textContent=m==='in'?'Entrar':'Registrarme';$('lErr').textContent='';}
+function setMode(m){mode=m;$('lReset').hidden=m!=='in';$('sgIn').classList.toggle('on',m==='in');$('sgUp').classList.toggle('on',m==='up');$('upOnly').hidden=m!=='up';$('lGo').textContent=m==='in'?'Entrar':'Registrarme';$('lErr').textContent='';}
+$('lReset').onclick=async()=>{const m=$('lMail').value.trim();if(!m){$('lErr').textContent='Escribe tu correo primero y vuelve a tocar «Olvidé mi contraseña».';return;}
+  try{auth.languageCode='es';await auth.sendPasswordResetEmail(m);$('lErr').textContent='';toast(`Te enviamos un correo a ${m} para crear una contraseña nueva. Revisa también Spam.`,7000);}
+  catch(er){$('lErr').textContent=er.code==='auth/invalid-email'?'Ese correo no es válido.':er.code==='auth/too-many-requests'?'Espera unos minutos y vuelve a intentar.':'No se pudo enviar el correo. Revisa que esté bien escrito.';}};
 $('sgIn').onclick=()=>setMode('in');$('sgUp').onclick=()=>setMode('up');
 $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lGo').disabled=true;
   const mail=$('lMail').value.trim(),pass=$('lPass').value;

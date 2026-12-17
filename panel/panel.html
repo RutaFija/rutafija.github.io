@@ -830,7 +830,7 @@ $('gGo').onclick=async()=>{const r=DATA.routes.find(x=>x.id===$('gRoute').value)
   $('gGo').disabled=false;};
 /* ---------- Bitácora de cambios (auditoría) ---------- */
 function audit(action,detail){if(!ACC||!U)return;col('audit').add({by:U.uid,byName:U.name||'',action,detail:String(detail||'').slice(0,300),ts:ST()}).catch(()=>{});}
-const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',tolls:'Editó tarifa de caseta',user_name:'Cambió nombre',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
+const AUD={user_ok:'Aceptó usuario',user_no:'Negó solicitud',user_rm:'Quitó acceso',user_role:'Cambió perfil',user_op:'Cambió operación',user_unit:'Cambió unidad',invite:'Generó código nuevo',ops:'Editó operaciones',units:'Editó unidades',tolls:'Editó tarifa de caseta',user_name:'Cambió nombre',user_pw:'Envió restablecer contraseña',route_del:'Eliminó ruta',route_save:'Guardó ruta',asg_del:'Quitó asignación',asg_new:'Asignó ruta',share:'Compartió seguimiento'};
 function loadAudit(){if(U.role!=='admin')return;unsubs.push(col('audit').orderBy('ts','desc').limit(60).onSnapshot(s=>{
   $('audBox').hidden=false;$('audList').innerHTML=s.docs.map(d=>{const x=d.data();return `<li class="item"><div class="grow"><div class="t" style="font-size:14px">${esc(AUD[x.action]||x.action)}${x.detail?`: ${esc(x.detail)}`:''}</div><div class="s">${esc(x.byName)} · ${x.ts?x.ts.toDate().toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div></li>`;}).join('')||'<li class="empty">Sin cambios registrados.</li>';},()=>{}));}
 /* ---------- Catálogos: operaciones y unidades ---------- */
@@ -1055,7 +1055,7 @@ function renderDrivers(){
   /* Un operador siempre es operador; un usuario de panel solo alterna entre Administrador y Base */
   const sel=(u,a)=>u.role==='driver'?`<span class="tag">Operador</span>`:`<select class="role" data-a="${a}" aria-label="Perfil de ${esc(u.name)}">${['base','admin'].map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE[r]}</option>`).join('')}</select>`;
   $('uPend').innerHTML=pend.map(u=>uRow(u,!isA?'<span class="tag pending">Pendiente</span>':`${sel(u,'pick')}<button class="btn sm pri" data-a="ok">Aceptar</button><button class="btn sm" data-a="no">Negar</button>`)).join('');
-  const act=(u)=>!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`${sel(u,'role')}<button class="btn sm" data-a="rm">Quitar</button>`;
+  const act=(u)=>!isA||u.id===U.uid?`<span class="tag">${ROLE[u.role]}</span>`:`${sel(u,'role')}<button class="btn sm" data-a="pw" title="Le llega un correo para crear una contraseña nueva">Restablecer contraseña</button><button class="btn sm" data-a="rm">Quitar</button>`;
   $('uStaff').innerHTML=us.filter(u=>u.st==='active'&&u.role!=='driver').map(u=>uRow(u,act(u))).join('')||'<li class="empty">—</li>';
   const dsel=u=>isA?`<select class="role" data-a="dop" aria-label="Operación de ${esc(u.name)}"><option value="">Sin operación</option>${OPS().map(o=>`<option value="${esc(o.id)}"${u.op===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><select class="role" data-a="dunit" aria-label="Unidad de ${esc(u.name)}"><option value="">Sin unidad</option>${UNITS().map(x=>`<option value="${esc(x.id)}"${u.unit===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
       :`${u.op?`<span class="tag">${esc(opName(u.op))}</span>`:''}${u.unit?`<span class="tag">${esc(unitName(u.unit))}</span>`:''}`;
@@ -1066,6 +1066,10 @@ function renderDrivers(){
 }
 $('t-drv').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||U.role!=='admin')return;
   const u=DATA.users.find(x=>x.id===b.closest('[data-id]').dataset.id);if(!u||u.id===U.uid)return;const a=b.dataset.a;
+  if(a==='pw'){if(!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent=`¿Enviar a ${u.email}?`;setTimeout(()=>{delete b.dataset.sure;b.textContent=t;},4500);return;}
+    delete b.dataset.sure;b.textContent='Restablecer contraseña';
+    try{auth.languageCode='es';await auth.sendPasswordResetEmail(u.email);audit('user_pw',`${u.name} (${u.email})`);toast(`Enviamos a ${u.email} un enlace para crear una contraseña nueva. Que revise también Spam.`,false,8000);}
+    catch(er){toast(er.code==='auth/too-many-requests'?'Espera unos minutos y vuelve a intentar.':errMsg(er),true);}return;}
   if(a==='rn'){const nm=await askName(u,'Cambiar nombre');if(nm==null||nm===u.name)return;
     try{await db.doc('users/'+u.id).update({name:nm});audit('user_name',`${u.name} → ${nm}`);toast(`Nombre cambiado a ${nm}`);}catch(er){toast(errMsg(er),true);}return;}
   let newName=null;
