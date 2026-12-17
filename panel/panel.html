@@ -415,7 +415,7 @@ $('fAuth').onsubmit=async e=>{e.preventDefault();$('aErr').textContent='';$('aGo
       if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de la empresa.'};
       registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'base'});
       registering=false;boot(user);}
-  }catch(er){registering=false;$('aErr').textContent=errMsg(er);}
+  }catch(er){registering=false;$('aErr').textContent=errMsg(er);$('aErr').style.color=er&&er.enlace?'var(--verde,#0a6b3c)':'';}
   $('aGo').disabled=false;};
 $('aReset').onclick=async()=>{const m=$('aMail').value.trim();if(!m){$('aErr').textContent='Escribe tu correo primero.';return;}try{await auth.sendPasswordResetEmail(m);toast('Te enviamos un correo para cambiar tu contraseña.');}catch(er){$('aErr').textContent=errMsg(er);}};
 $('oGo').onclick=async()=>{const comp=$('oComp').value.trim(),name=$('oName').value.trim();if(!comp||!name){$('oErr').textContent='Escribe ambos nombres.';return;}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
+<meta name="theme-color" content="#0a6b3c">
+<title>Confirmar solicitud · Ruta Fija</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--verde:#0a6b3c;--amarillo:#f6c445;--rojo:#d3302f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:17px/1.5 Overpass,system-ui,sans-serif;background:var(--verde);color:#16191b;display:grid;place-items:center;padding:20px}
+.c{width:min(460px,100%);background:#fff;border:4px solid #fff;outline:3px solid var(--verde);border-radius:16px;padding:24px;box-shadow:0 20px 60px #0005}
+.plate{display:inline-block;background:var(--verde);color:#fff;border:2px solid #fff;outline:2px solid var(--verde);border-radius:6px;padding:1px 8px;font-weight:800}
+h1{font-size:28px;line-height:1.1;margin:12px 0 6px}
+label{display:block;font-size:14px;font-weight:700;color:#5b646a;margin-top:12px}
+input{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid #e2e5e7;border-radius:10px;background:#f1f3f4;font:inherit;font-size:17px}
+button{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:12px;background:var(--verde);color:#fff;font:inherit;font-weight:800;font-size:18px;cursor:pointer}
+button.sec{background:#e9ecee;color:#16191b;min-height:46px;font-size:16px;margin-top:10px}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+.err{color:var(--rojo);font-weight:700;min-height:24px;margin-top:10px}
+.n{font-size:15px;color:#5b646a}
+.ok{background:#cdeedb;color:#064a28;padding:14px;border-radius:10px;font-weight:700}
+</style>
+<script>if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.style.display="none";}}</script>
+</head>
+<body>
+<div class="c">
+  <span class="plate">Ruta Fija</span>
+  <h1 id="t">Confirmando tu solicitud…</h1>
+  <p class="n" id="msg">Un momento.</p>
+  <form id="fMail" hidden>
+    <label>Escribe tu correo para confirmar<input id="mail" type="email" required autocomplete="email"></label>
+    <button>Continuar</button>
+  </form>
+  <form id="fPass" hidden>
+    <label>Contraseña nueva<input id="p1" type="password" minlength="6" required autocomplete="new-password"></label>
+    <label>Repite la contraseña<input id="p2" type="password" minlength="6" required autocomplete="new-password"></label>
+    <button id="bPass">Guardar contraseña</button>
+    <button type="button" class="sec" id="bKeep">Conservar mi contraseña anterior</button>
+  </form>
+  <div class="err" id="e"></div>
+  <p class="ok" id="done" hidden></p>
+</div>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="cuenta.js"></script>
+<script>
+{
+/* Instancia aparte y sin guardar sesión: no cierra la sesión del panel abierta en este navegador */
+const app=firebase.initializeApp(CONFIG.firebase,'confirmar'),auth=app.auth(),db=app.firestore();
+const $=id=>document.getElementById(id),P=new URLSearchParams(location.search);
+const o={email:P.get('e')||'',code:(P.get('c')||'').toUpperCase(),name:P.get('n')||'',role:P.get('r')==='base'?'base':'driver',porEnlace:true};
+const ERR={'auth/invalid-action-code':'Este enlace ya se usó o venció. Vuelve a registrarte para recibir uno nuevo.','auth/expired-action-code':'Este enlace venció. Vuelve a registrarte para recibir uno nuevo.','auth/invalid-email':'El correo no coincide con el del enlace.','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/requires-recent-login':'Abre otra vez el enlace del correo para guardar la contraseña.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.'};
+const fail=er=>{$('t').textContent='No se pudo confirmar';$('msg').textContent='';$('e').textContent=ERR[er?.code]||er?.message||'Ocurrió un error.';};
+const donde=o.role==='driver'?'en la app Ruta Fija del celular':'en el panel de Ruta Fija';
+function fin(nueva){$('fPass').hidden=true;$('t').textContent='¡Listo!';$('msg').textContent='';
+  $('done').hidden=false;$('done').textContent=`Tu solicitud ya le llegó al administrador de la empresa. Entra ${donde} con tu correo y ${nueva?'tu contraseña nueva':'tu contraseña de siempre'}. Cuando te acepten, verás tus ${o.role==='driver'?'rutas':'datos'}.`;
+  auth.signOut().catch(()=>{});}
+async function go(email){
+  $('e').textContent='';$('fMail').hidden=true;$('t').textContent='Confirmando tu solicitud…';$('msg').textContent='Un momento.';
+  try{
+    const user=(await auth.signInWithEmailLink(email,location.href)).user;
+    o.email=email;
+    if(!o.code||!o.name)throw {message:'Al enlace le faltan datos. Vuelve a registrarte desde la app o el panel.'};
+    await crearSolicitud(auth,db,user,o,false);
+    history.replaceState(null,'',location.pathname);
+    $('t').textContent='Correo confirmado';$('msg').textContent='Ahora crea la contraseña con la que vas a entrar (o conserva la anterior).';$('fPass').hidden=false;$('p1').focus();
+  }catch(er){fail(er);}
+}
+if(!auth.isSignInWithEmailLink(location.href)){$('t').textContent='Enlace no válido';$('msg').textContent='Abre esta página desde el enlace que te llegó por correo.';}
+else if(o.email)go(o.email);
+else{$('t').textContent='Confirma tu correo';$('msg').textContent='';$('fMail').hidden=false;}
+$('fMail').onsubmit=ev=>{ev.preventDefault();go($('mail').value.trim());};
+$('fPass').onsubmit=async ev=>{ev.preventDefault();$('e').textContent='';
+  if($('p1').value!==$('p2').value){$('e').textContent='Las contraseñas no coinciden.';return;}
+  $('bPass').disabled=true;try{await auth.currentUser.updatePassword($('p1').value);fin(true);}catch(er){$('e').textContent=ERR[er?.code]||er?.message||'No se pudo guardar.';}$('bPass').disabled=false;};
+$('bKeep').onclick=()=>fin(false);
+}
+</script>
+</body>
+</html>

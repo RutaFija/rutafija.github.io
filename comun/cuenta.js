@@ -26,38 +26,59 @@ window.eliminarCuenta = async function (auth, db, email, pass) {
 };
 
 /* Unirse a una empresa con su código (panel: role 'base'; app: role 'driver').
-   Si el correo ya tiene cuenta (por ejemplo, alguien que fue quitado), entra con su contraseña
-   y envía una solicitud nueva en lugar de marcar error. */
+   Cuenta nueva: se crea con su contraseña y se confirma el correo con el enlace que manda Firebase.
+   Correo que ya tiene cuenta (por ejemplo, alguien quitado de otra empresa): no se usa la contraseña escrita;
+   se manda un enlace al correo, y desde ese enlace (confirmar.html) se completa la solicitud y se crea una contraseña nueva. */
+window.siteUrl = function () {
+  if (window.CONFIG && CONFIG.siteUrl) return CONFIG.siteUrl.replace(/\/?$/, '/');
+  const h = location.hostname;
+  if (location.protocol.startsWith('http') && h && h !== 'localhost' && h !== '127.0.0.1') return new URL('./', location.href).href;
+  return 'https://rutafija.github.io/';
+};
+window.enviarEnlaceIngreso = async function (auth, o) {
+  auth.languageCode = 'es';
+  const q = new URLSearchParams({ e: o.email, c: o.code, n: o.name, r: o.role });
+  await auth.sendSignInLinkToEmail(o.email, { url: siteUrl() + 'confirmar.html?' + q.toString(), handleCodeInApp: true });
+};
 window.solicitarIngreso = async function (auth, db, o) {
-  let user, nuevo = false;
-  try { user = (await auth.createUserWithEmailAndPassword(o.email, o.pass)).user; nuevo = true; }
+  let user;
+  try { user = (await auth.createUserWithEmailAndPassword(o.email, o.pass)).user; }
   catch (e) {
     if (e.code !== 'auth/email-already-in-use') throw e;
-    try { user = (await auth.signInWithEmailAndPassword(o.email, o.pass)).user; }
-    catch (e2) { throw { message: 'Ese correo ya tiene cuenta y la contraseña no coincide. Si la olvidaste, usa «Olvidé mi contraseña» en el panel.' }; }
+    try { await enviarEnlaceIngreso(auth, o); }
+    catch (e2) { throw { message: e2.code === 'auth/too-many-requests' ? 'Espera unos minutos y vuelve a intentar.' : 'No se pudo enviar el correo de confirmación. Intenta de nuevo en un momento.' }; }
+    throw { enlace: true, message: `Este correo ya tiene una cuenta. Te enviamos un enlace a ${o.email}: ábrelo desde tu correo (revisa también Spam) para confirmar tu solicitud y crear tu contraseña. Después entra con tu correo y la contraseña nueva.` };
   }
+  return crearSolicitud(auth, db, user, o, true);
+};
+/* Crea (o renueva) la solicitud de la persona ya autenticada. porEnlace: viene del enlace del correo (correo confirmado). */
+window.crearSolicitud = async function (auth, db, user, o, nuevo) {
   const fail = async msg => { if (nuevo) await user.delete().catch(() => {}); else await auth.signOut().catch(() => {}); throw { message: msg }; };
   const inv = await db.doc('invites/' + o.code).get();
   if (!inv.exists) await fail('Ese código de empresa no existe. Pídelo de nuevo a un administrador.');
   const acc = inv.data().accountId, ref = db.doc('users/' + user.uid), cur = await ref.get();
+  const ok = !!(o.porEnlace && user.emailVerified);
   if (cur.exists) {
     const x = cur.data(), st = x.status || (x.active === false ? 'removed' : 'active');
     const esPanel = x.role === 'admin' || x.role === 'base', quierePanel = o.role !== 'driver';
-    if (x.accountId === acc && (st === 'pending' || (st === 'active' && esPanel === quierePanel))) { // ya es miembro o ya lo pidió
-      if (st === 'pending' && !x.verified && !user.emailVerified) await enviarConfirmacion(auth, user);
+    if (x.accountId === acc && st === 'active' && esPanel === quierePanel) return user; // ya es miembro
+    if (x.accountId === acc && st === 'pending') { // ya lo pidió: solo falta confirmar
+      if (ok && !x.verified) await ref.update({ verified: true });
+      else if (!x.verified && !user.emailVerified) await enviarConfirmacion(auth, user);
       return user;
     }
     if (esPanel !== quierePanel) await fail(quierePanel
       ? 'Este correo está registrado como operador y solo puede usarse como operador. Para el panel, usa otro correo.'
       : 'Este correo está registrado como usuario del panel. Para la app de operador, usa otro correo.');
     if (st === 'active' && x.role === 'admin') await fail('Esta cuenta es administrador activo de una empresa. Para cambiarla, otro administrador debe quitarla primero.');
-    if (st === 'active' && x.accountId === acc) await fail(quierePanel
-      ? 'Esta cuenta ya es operador activo de la empresa. Pide a un administrador que le cambie el perfil en Usuarios.'
-      : 'Esta cuenta ya es usuario activo del panel. Pide a un administrador que le cambie el perfil en Usuarios.');
+    if (st === 'active') await fail(x.accountId === acc
+      ? (quierePanel ? 'Esta cuenta ya es operador activo de la empresa. Pide a un administrador que le cambie el perfil en Usuarios.'
+                     : 'Esta cuenta ya es usuario activo del panel. Pide a un administrador que le cambie el perfil en Usuarios.')
+      : `Esta cuenta está activa en otra empresa (${x.accountName || 'otra empresa'}). Para unirte aquí, esa empresa primero debe quitarte.`);
     await ref.delete();
   }
-  await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp(), ...(user.emailVerified ? { verified: true } : {}) });
-  if (!user.emailVerified) await enviarConfirmacion(auth, user);
+  await ref.set({ accountId: acc, accountName: inv.data().accountName || '', role: o.role, status: 'pending', name: o.name, email: o.email, invite: o.code, createdAt: firebase.firestore.FieldValue.serverTimestamp(), ...(ok ? { verified: true } : {}) });
+  if (!ok && !user.emailVerified) await enviarConfirmacion(auth, user);
   return user;
 };
 

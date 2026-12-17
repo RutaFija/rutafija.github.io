@@ -219,7 +219,7 @@ $('fLogin').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lG
       if(!name||code.length<6)throw {message:'Escribe tu nombre y el código de 6 caracteres de tu empresa.'};
       registering=true;const user=await solicitarIngreso(auth,db,{email:mail,pass,code,name,role:'driver'});
       registering=false;await boot(user);}
-  }catch(er){registering=false;$('lErr').textContent=errMsg(er);}
+  }catch(er){registering=false;$('lErr').textContent=errMsg(er);$('lErr').style.color=er&&er.enlace?'var(--verde)':'';if(er&&er.enlace){$('lPass').value='';}}
   $('lGo').disabled=false;};
 $('wVerRe').onclick=async()=>{const ok=await enviarConfirmacion(auth);toast(ok?'Te enviamos el correo otra vez. Revisa también Spam.':'Espera un minuto antes de pedir otro correo.',6000);};
 $('bOut').onclick=$('wOut').onclick=()=>{if(verStop){verStop();verStop=null;}if(listUnsub)listUnsub();if(sessStop){sessStop();sessStop=null;}auth.signOut();};
