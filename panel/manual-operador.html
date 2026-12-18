@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; media-src 'self' https://rutafija.github.io">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
@@ -40,6 +40,11 @@ th{background:var(--alt);font-weight:800}
 .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #0004}
 .back{display:inline-block;margin-top:40px;font-weight:700;color:var(--verde)}
 @media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}}
+.vid{display:inline-flex;align-items:center;gap:8px;margin:4px 0 8px;padding:8px 14px;border-radius:999px;border:2px solid var(--verde);background:var(--bg);color:var(--verde);font:800 15px Overpass,system-ui,sans-serif;cursor:pointer}
+.vid:hover{background:var(--verde);color:#fff}
+#vdlg{border:0;padding:0;background:transparent;max-width:min(92vw,420px)}#vdlg::backdrop{background:#000c}
+#vdlg video{display:block;width:100%;max-height:82vh;border-radius:14px;background:#000}
+#vdlg button{display:block;margin:10px auto 0;padding:8px 22px;border-radius:999px;border:0;background:var(--amarillo);color:#16191b;font:800 15px Overpass,system-ui,sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -55,6 +60,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip">Para actualizar la app, descárgala de nuevo desde la misma página e instálala encima. No pierdes tu cuenta.</div>
 
 <h2 id="registro"><span class="n">2</span>Registrarte</h2>
+<button type="button" class="vid" data-v="app-01-registro">▶ Ver video: Registrarte y entrar</button>
 <ol><li>Abre <b>Ruta Fija</b> y toca <span class="k">Soy nuevo</span>.</li>
 <li>Escribe tu nombre, el <b>código de empresa</b> (6 letras y números que te da tu despachador), tu correo y una contraseña.</li>
 <li>Si tu correo <b>ya tiene cuenta</b> (por ejemplo, trabajaste antes con otra empresa), al tocar Registrarme te llega un <b>enlace a tu correo</b>. Ábrelo: ahí se confirma tu solicitud y creas tu contraseña nueva. Después entra en la app con tu correo y esa contraseña.</li>
@@ -63,11 +69,13 @@ th{background:var(--alt);font-weight:800}
 <p>Las siguientes veces usa <span class="k">Ya tengo cuenta</span>.</p>
 
 <h2 id="rutas"><span class="n">3</span>Mis rutas</h2>
+<button type="button" class="vid" data-v="app-02-mis-rutas">▶ Ver video: Mis rutas</button>
 <p>Aquí aparecen las rutas que te asignaron, con fecha, distancia, tiempo estimado y la nota de tu despachador. Cuando te asignan una nueva, la app te avisa con voz.</p>
 <ul><li><span class="k">Iniciar ruta</span>: empieza una ruta nueva.</li><li><span class="k">Continuar ruta</span>: retoma una que ya habías iniciado (por ejemplo, si se apagó el teléfono).</li></ul>
 <p>La primera vez la app pide permiso de <b>ubicación</b> y de <b>notificaciones</b>: toca <b>Permitir</b> en los dos. Sin ubicación la app no puede guiarte.</p>
 
 <h2 id="navegar"><span class="n">4</span>La pantalla de navegación</h2>
+<button type="button" class="vid" data-v="app-03-navegar">▶ Ver video: Navegar la ruta</button>
 <svg viewBox="0 0 360 300" role="img" aria-label="Dibujo de la pantalla de navegación" style="width:100%;max-width:420px;display:block;margin:12px auto;border-radius:14px;box-shadow:0 6px 20px #0003">
 <rect width="360" height="300" fill="#e7ece6"/><path d="M40 300 L150 150 L320 40" stroke="#06341d" stroke-width="22" fill="none" stroke-linecap="round"/><path d="M40 300 L150 150 L320 40" stroke="#12a35a" stroke-width="13" fill="none" stroke-linecap="round"/>
 <path d="M100 222 l14 30 -14-7 -14 7z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
@@ -91,6 +99,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip">Si estás lejos del inicio, la placa se pone gris y una <b>línea roja</b> te lleva al punto de partida. La navegación empieza cuando llegas a la ruta.</div>
 
 <h2 id="desvio"><span class="n">5</span>Si te sales de la ruta</h2>
+<button type="button" class="vid" data-v="app-04-desvio">▶ Ver video: Si te sales de la ruta</button>
 <ul><li>La placa se pone <b>roja</b>, el teléfono vibra y escuchas «Fuera de ruta».</li>
 <li>El mapa cambia a una <b>vista general</b> (norte arriba) para que veas cuánto te alejaste. La <b>línea roja punteada</b> te marca el camino de regreso a la ruta.</li>
 <li>Al volver, escuchas «De vuelta en la ruta» y el mapa regresa a la vista de manejo.</li>
@@ -98,12 +107,14 @@ th{background:var(--alt);font-weight:800}
 <div class="tip warn">Tu empresa ve en el panel cada salida de ruta: cuándo, dónde y cuánto te alejaste. Si tienes que desviarte por una emergencia o un cierre de calle, avísale a tu despachador.</div>
 
 <h2 id="llegar"><span class="n">6</span>Paradas y llegada</h2>
+<button type="button" class="vid" data-v="app-06-terminar">▶ Ver video: Terminar la ruta</button>
 <ul><li>Al acercarte a una <b>parada</b> (punto amarillo) la app la anuncia con voz y un aviso en pantalla.</li>
 <li>Al llegar al <b>destino</b> (punto rojo), la ruta se termina sola y verás el resumen: porcentaje cubierto, distancia recorrida y salidas de ruta.</li>
 <li>Si debes terminar antes, toca <span class="k">Terminar</span> dos veces. El reporte indicará cuántos metros te faltaron.</li>
 <li>El reporte se envía solo a tu empresa. Si no tienes internet en ese momento, se envía cuando vuelva la señal.</li></ul>
 
 <h3>Reportarte con el cliente</h3>
+<button type="button" class="vid" data-v="app-05-cliente">▶ Ver video: Llegar con el cliente</button>
 <p>En algunas rutas debes confirmar tu arribo caminando hasta un punto exacto, como la caseta de vigilancia del cliente:</p>
 <ol><li>Al entrar a la <b>zona del cliente</b> (círculo morado en el mapa), la app te avisa con voz. La placa se pone <b>morada</b> y deja de avisar desvíos.</li>
 <li>Estaciona la unidad donde te indiquen y <b>camina hacia el punto de reporte</b>. La flecha y la distancia de la placa te guían.</li>
@@ -146,6 +157,13 @@ th{background:var(--alt);font-weight:800}
 <script>
 /* Dentro de la app se muestra en una ventana: ocultar enlaces que saldrían de ella */
 if(window.self!==window.top){document.getElementById('backLink').hidden=true;document.getElementById('home').removeAttribute('href');}
+</script>
+<dialog id="vdlg"><video controls playsinline preload="none"></video><button type="button">Cerrar</button></dialog>
+<script>
+(function(){var base=/github\.io$/.test(location.hostname)?'videos/':'https://rutafija.github.io/videos/';
+var d=document.getElementById('vdlg'),v=d.querySelector('video');
+document.addEventListener('click',function(e){var b=e.target.closest('.vid');if(!b)return;v.src=base+b.dataset.v+'.mp4';d.showModal();v.play().catch(function(){});});
+d.querySelector('button').onclick=function(){d.close();};d.addEventListener('close',function(){v.pause();v.removeAttribute('src');v.load();});})();
 </script>
 </body>
 </html>

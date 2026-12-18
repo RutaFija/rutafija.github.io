@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src https://*.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; media-src 'self' https://rutafija.github.io">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/icono-180.png">
@@ -40,6 +40,11 @@ th{background:var(--alt);font-weight:800}
 .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #0004}
 .back{display:inline-block;margin-top:40px;font-weight:700;color:var(--verde)}
 @media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}}
+.vid{display:inline-flex;align-items:center;gap:8px;margin:4px 0 8px;padding:8px 14px;border-radius:999px;border:2px solid var(--verde);background:var(--bg);color:var(--verde);font:800 15px Overpass,system-ui,sans-serif;cursor:pointer}
+.vid:hover{background:var(--verde);color:#fff}
+#vdlg{border:0;padding:0;background:transparent;max-width:min(92vw,420px)}#vdlg::backdrop{background:#000c}
+#vdlg video{display:block;width:100%;max-height:82vh;border-radius:14px;background:#000}
+#vdlg button{display:block;margin:10px auto 0;padding:8px 22px;border-radius:999px;border:0;background:var(--amarillo);color:#16191b;font:800 15px Overpass,system-ui,sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -50,6 +55,7 @@ th{background:var(--alt);font-weight:800}
 <p>El panel de control es la parte de Ruta Fija que se usa en la oficina, desde cualquier navegador (Chrome, Edge, Safari). Aquí diseñas las rutas, se las asignas a los operadores y sigues su avance. Los operadores usan otra herramienta: la app para Android, que tiene su propio <a href="manual-operador.html">manual del operador</a>.</p>
 
 <h2 id="acceso"><span class="n">1</span>Acceso</h2>
+<button type="button" class="vid" data-v="panel-01-inicio">▶ Ver video: Crear tu empresa o unirte</button>
 <p>Abre <a href="panel.html">el panel</a>. Arriba hay tres opciones:</p>
 <table><thead><tr><th>Opción</th><th>Cuándo usarla</th></tr></thead><tbody>
 <tr><td><span class="k">Entrar</span></td><td>Ya tienes cuenta. Escribe correo y contraseña.</td></tr>
@@ -67,6 +73,7 @@ th{background:var(--alt);font-weight:800}
 </tbody></table>
 
 <h2 id="vivo"><span class="n">3</span>En vivo</h2>
+<button type="button" class="vid" data-v="panel-02-en-vivo">▶ Ver video: En vivo</button>
 <p>Es la pestaña inicial. Arriba ves tres indicadores: operadores <b>en ruta</b>, <b>fuera de ruta</b> y rutas <b>terminadas hoy</b>.</p>
 <ul>
 <li>En el mapa, cada operador con una ruta activa aparece con su nombre. El color indica su estado: <span class="dot" style="background:#12a35a"></span> en ruta, <span class="dot" style="background:#d3302f"></span> fuera de ruta, <span class="dot" style="background:#b38a00"></span> yendo al inicio, <span class="dot" style="background:#6a3fc8"></span> en instalaciones del cliente, «Rumbo al cliente» en las geocercas sin ruta, <span class="dot" style="background:#6b747a"></span> sin señal (más de 3 minutos sin reportar).</li>
@@ -76,6 +83,7 @@ th{background:var(--alt);font-weight:800}
 </ul>
 
 <h2 id="rutas"><span class="n">4</span>Rutas</h2>
+<button type="button" class="vid" data-v="panel-03-rutas">▶ Ver video: Crear y editar rutas</button>
 <h3>Crear una ruta</h3>
 <ol>
 <li>Entra a <span class="k">Rutas</span> y pulsa <span class="k">Nueva ruta</span>.</li>
@@ -99,6 +107,7 @@ th{background:var(--alt);font-weight:800}
 <tr><td>Terminar al llegar a (5 a 35 m)</td><td>Distancia al destino a la que la ruta se termina sola.</td><td>5 m si el destino es preciso; 20 m si es un patio o centro de distribución grande.</td></tr>
 </tbody></table>
 <h3>Reporte en cliente (geocerca)</h3>
+<button type="button" class="vid" data-v="panel-04-geocercas">▶ Ver video: Geocercas y reporte en cliente</button>
 <p>Úsalo cuando la unidad se queda estacionada y el operador camina a reportarse, por ejemplo a la caseta de vigilancia del cliente.</p>
 <ol><li>En el editor abre <b>Reporte en cliente</b> y marca la casilla.</li>
 <li>Pulsa <span class="k">Marcar punto en el mapa</span> y toca el punto exacto de reporte. También puedes buscarlo y elegir <span class="k">Reporte</span> en el resultado. Aparece un marcador morado <b>R</b> que puedes arrastrar.</li>
@@ -123,6 +132,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip">Editar una ruta <b>no cambia</b> las asignaciones ya hechas: cada asignación guarda una copia de la ruta tal como estaba. Si necesitas que el operador use la versión nueva, quita la asignación y vuelve a asignarla.</div>
 
 <h2 id="asignar"><span class="n">5</span>Asignar</h2>
+<button type="button" class="vid" data-v="panel-05-asignar">▶ Ver video: Asignar rutas</button>
 <ol><li>Elige la <b>ruta</b>, el <b>operador</b> y la <b>fecha</b>. Opcional: una nota («Recoger tarima en andén 3»).</li><li>Pulsa <span class="k">Asignar ruta</span>. Al operador le aparece de inmediato en su app con aviso de voz.</li></ol>
 <p>Si la ruta tiene casetas, debajo de la unidad aparece cuántas casetas tiene.</p>
 <p>Abajo ves las asignaciones del día elegido con su estado: <b>Pendiente</b>, <b>En curso</b> o <b>Terminada</b>, hora de inicio y fin y porcentaje de avance. Las pendientes se pueden <span class="k">Quitar</span>.</p>
@@ -137,6 +147,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip">El envío necesita un clic tuyo: el panel prepara el mensaje, pero no lo manda solo. Para envíos 100% automáticos se requiere el plan Blaze de Firebase y un servicio de mensajería.</div>
 
 <h2 id="catalogos"><span class="n">★</span>Catálogos: operaciones y unidades</h2>
+<button type="button" class="vid" data-v="panel-07-catalogos">▶ Ver video: Catálogos</button>
 <ul><li><b>Operaciones</b>: vienen <b>Foráneo</b> y <b>Dedicado</b>. Agrega las que necesites (Local, Exportación, etc.), cámbiales el nombre escribiendo sobre él, o quítalas con <span class="k">×</span>.</li>
 <li><b>Unidades</b>: registra número económico, placas y <b>tipo de unidad</b> (obligatorio). El tipo sigue la clasificación vehicular: <b>A</b> auto o pickup, <b>B2–B4</b> autobuses, <b>C2</b> rabón o camioneta de 3.5 t, <b>C3</b> torton, <b>C5</b> tractocamión sencillo de 5 ejes, <b>C6</b> de 6 ejes, <b>C9</b> full, etc. A las unidades que ya tenías les aparece el selector en rojo hasta que les pongas tipo.</li>
 <li>En <span class="k">Usuarios</span>, el administrador asigna a cada operador su <b>operación</b> y su <b>unidad habitual</b>.</li>
@@ -146,6 +157,7 @@ th{background:var(--alt);font-weight:800}
 <p class="note">Datos de casetas: API de Ruteo SAKBÉ, INEGI.</p>
 
 <h2 id="historial"><span class="n">6</span>Reportes</h2>
+<button type="button" class="vid" data-v="panel-06-reportes">▶ Ver video: Reportes</button>
 <p><b>Casetas:</b> el resumen muestra cuántas casetas tenían los viajes terminados y cuántas registró la app del operador al pasar (la app también le avisa con voz unos 2 km antes de cada una). El detalle de cada viaje, el PDF y el CSV incluyen estos datos.</p>
 <ol><li>Elige el rango de fechas y los filtros que necesites: <b>operador, unidad, operación, tipo</b> (rutas o geocercas) y <b>estado</b>. Pulsa <span class="k">Buscar</span>.</li>
 <li>Arriba verás los totales: asignaciones, terminadas, salidas de ruta, km recorridos, espera promedio en el cliente y tiempo promedio para reportarse. Abajo, una tabla <b>agrupada</b> por operación, operador, unidad, día o ruta (elígelo en «Agrupar por»).</li>
@@ -161,6 +173,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip"><b>Tramo saltado</b>: parte de la ruta que el operador no recorrió porque se salió y regresó más adelante.</div>
 
 <h2 id="usuarios"><span class="n">7</span>Usuarios</h2>
+<button type="button" class="vid" data-v="panel-08-usuarios">▶ Ver video: Usuarios y operadores</button>
 <h3>Dar de alta a alguien</h3>
 <ol><li>En <span class="k">Usuarios</span>, abajo, está el <b>código de la empresa</b>. Pulsa <span class="k">Copiar</span>: se copia con instrucciones para operadores y para usuarios del panel.</li>
 <li>Envíalo por WhatsApp o correo. El operador se registra en la app con <b>Soy nuevo</b>; un usuario de panel, aquí con <b>Unirme a empresa</b>.</li>
@@ -176,6 +189,7 @@ th{background:var(--alt);font-weight:800}
 <div class="tip">Nadie puede quitarse ni cambiarse el perfil a sí mismo, para que la empresa nunca se quede sin administrador.</div>
 
 <h2 id="aportacion"><span class="n">8</span>Versión de prueba y aportación</h2>
+<button type="button" class="vid" data-v="panel-09-aportacion">▶ Ver video: Aportación</button>
 <p>Las empresas nuevas empiezan con una <b>prueba gratis de 30 días</b>: 1 usuario de panel (quien creó la empresa) y 1 operador activo, con todas las funciones.</p>
 <ul><li>Arriba del panel verás cuántos días te quedan y una barra de avance. En los últimos 7 días el aviso cambia a naranja y en los últimos 3 a rojo; además aparece un recordatorio al entrar.</li>
 <li><b>Al terminar los 30 días</b> el panel y la app de los operadores quedan en pausa: solo se puede usar la pestaña <span class="k">Aportación</span> para hacerla. Tus rutas e historial se conservan.</li>
@@ -202,5 +216,12 @@ th{background:var(--alt);font-weight:800}
 </tbody></table>
 <a class="back" href="panel.html">← Volver al panel</a>
 </main>
+<dialog id="vdlg"><video controls playsinline preload="none"></video><button type="button">Cerrar</button></dialog>
+<script>
+(function(){var base=/github\.io$/.test(location.hostname)?'videos/':'https://rutafija.github.io/videos/';
+var d=document.getElementById('vdlg'),v=d.querySelector('video');
+document.addEventListener('click',function(e){var b=e.target.closest('.vid');if(!b)return;v.src=base+b.dataset.v+'.mp4';d.showModal();v.play().catch(function(){});});
+d.querySelector('button').onclick=function(){d.close();};d.addEventListener('close',function(){v.pause();v.removeAttribute('src');v.load();});})();
+</script>
 </body>
 </html>
