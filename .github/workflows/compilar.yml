@@ -88,6 +88,7 @@ jobs:
           mkdir -p sitio
           cp panel/*.html comun/config.js comun/geo.js comun/cuenta.js sitio/
           cp -r panel/img sitio/
+          cp -r panel/videos sitio/
           # Librerías servidas desde el propio sitio (no desde servidores de terceros)
           mkdir -p sitio/vendor
           cp app/www/vendor/firebase-app-compat.js app/www/vendor/firebase-auth-compat.js app/www/vendor/firebase-firestore-compat.js sitio/vendor/
